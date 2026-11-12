@@ -15,7 +15,8 @@ local function Safe(value)
 end
 
 local function IsRunning()
-    return ns.AutoSend and ns.AutoSend.IsRunning and ns.AutoSend.IsRunning() or false
+    return (ns.Automation and ns.Automation.IsRunning())
+        or (ns.AutoSend and ns.AutoSend.IsRunning and ns.AutoSend.IsRunning()) or false
 end
 
 local function ContactKey(contact)
@@ -208,7 +209,7 @@ function UI.Initialize()
     panel:SetBackdropBorderColor(0.82, 0.69, 0.4, 1)
     panel:Hide()
 
-    title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     title:SetPoint("TOPLEFT", 17, -16)
     title:SetText("Postfix · Versandtasche")
     target = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -260,6 +261,13 @@ function UI.Initialize()
     status:SetJustifyV("TOP")
     status:SetWordWrap(true)
     status:SetMaxLines(2)
+    local configure = CreateFrame("Button", "PostfixAutomationButton", panel, "UIPanelButtonTemplate")
+    configure:SetPoint("TOPRIGHT", -14, -10)
+    configure:SetSize(104, 22)
+    configure:SetText("Automationen")
+    configure:SetScript("OnClick", function()
+        if ns.AutomationUI then ns.AutomationUI.Toggle() end
+    end)
     send = CreateFrame("Button", "PostfixAutoSendButton", panel, "UIPanelButtonTemplate")
     send:SetPoint("BOTTOMLEFT", 15, 15)
     send:SetSize(207, 26)
@@ -277,7 +285,11 @@ function UI.Initialize()
     cancel:SetSize(94, 26)
     cancel:SetText("Abbrechen")
     cancel:SetScript("OnClick", function()
-        if IsRunning() and ns.AutoSend.Cancel then
+        if ns.Automation and ns.Automation.IsRunning() then
+            ns.Automation.Cancel("Automation abgebrochen.")
+            lastMessage = nil
+            UI.Refresh()
+        elseif IsRunning() and ns.AutoSend.Cancel then
             ns.AutoSend.Cancel("Versand abgebrochen.")
             lastMessage = nil
             UI.Refresh()

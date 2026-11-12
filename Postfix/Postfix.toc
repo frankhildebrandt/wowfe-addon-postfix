@@ -1,9 +1,9 @@
 ## Interface: 16001
 ## Title: Postfix
-## Notes: Grouped mail recipients and profession material highlights for WoW Forever.
-## Notes-deDE: Empfängersuche für Twinks, Freunde und Gilde mit Berufsmarkierungen im Inventar.
+## Notes: Mail rules, grouped recipients, material highlights and grey-item auto-sale for WoW Forever.
+## Notes-deDE: Versandregeln, Empfängersuche, Berufsmarkierungen und automatischer Verkauf grauer Items.
 ## Author: Frank
-## Version: 0.2.0
+## Version: 0.3.0
 ## SavedVariables: PostfixDB
 
 Model.lua
@@ -13,5 +13,8 @@ Inventory.lua
 MailUI.lua
 Bags.lua
 AutoSend.lua
+Automation.lua
+AutoSell.lua
+AutomationUI.lua
 SuggestionsUI.lua
 Core.lua
