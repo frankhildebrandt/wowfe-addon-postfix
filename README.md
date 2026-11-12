@@ -6,7 +6,7 @@ Zielclient: **WoW Forever 1.60.1, Interface `16001`, moderne API**. Keine zusät
 
 ## Installation
 
-1. Das Paket `dist/Postfix-0.3.0.zip` entpacken oder den Ordner `Postfix` aus diesem Projekt kopieren.
+1. Das Paket `dist/Postfix-0.4.0.zip` entpacken oder den Ordner `Postfix` aus diesem Projekt kopieren.
 2. Den Ordner im Add-on-Verzeichnis der Forever-Installation ablegen:
 
    ```text
@@ -34,6 +34,17 @@ Doppelte Empfänger werden zusammengeführt. Die Auswahl zeigt Charaktere dessel
 Forever-Charaktere werden mit **Vor- und Nachnamen** gespeichert und genauso in das Empfängerfeld übernommen. Die Spielwelt wird separat über die Realm-ID zugeordnet. Beim Update von Version 0.1.0 jeden bereits erfassten Twink noch einmal einloggen: Dabei ordnet Postfix die alten Berufs- und Rezeptdaten dem vollständigen Namen zu und bewahrt die ursprünglichen Datensätze als Sicherung auf.
 
 Freunde und Gildenmitglieder bleiben zwischen Sitzungen gespeichert. Die Gildenliste enthält auch Offline-Mitglieder und wird mit der aktuellen Mitgliedschaft abgeglichen. Bei Battle.net-Freunden merkt sich Postfix bereits gesehene Forever-Charaktere; offline kann der Client bisher unbekannte Charaktere nicht liefern. BattleTags und reale Namen werden nicht gespeichert.
+
+## Rezeptpakete versenden
+
+In der Versandtasche **Rezeptpaket …** öffnen. Die Liste zeigt die gespeicherten Rezepte des gewählten Empfängers mit Beruf; über das Suchfeld nach Beruf oder Rezept filtern. Zuerst auf dem Empfänger die Berufsfenster erneut öffnen, damit neben den bisherigen Materialhinweisen auch Rezeptnamen und Mengen gespeichert werden.
+
+1. Rezept auswählen und die Anzahl der **Herstellungen** eingeben. Diese Zahl bezeichnet Rezeptdurchläufe, auch wenn ein Durchlauf mehrere Gegenstände erzeugt.
+2. Optional Gold, Silber und Kupfer sowie einen zusätzlichen Auftrag oder Hinweis eintragen.
+3. Mailvorschau und Materialliste prüfen. Postfix verwendet ausschließlich versendbare Zutaten aus den getragenen Taschen, teilt Stapel auf die benötigte Menge und berücksichtigt alternative Zutaten. Optionale und Veredelungsreagenzien werden nicht hinzugefügt. Fehlende Pflichtmaterialien oder ungeladene Daten verhindern den Paketversand.
+4. **Rezeptpaket senden** verschickt das Paket. Bei mehr als zwölf Stapeln werden mehrere Briefe erstellt; der Geldbetrag wird **einmalig im ersten Brief** beigefügt. Jeder Brief nennt Rezept, Anzahl der Herstellungen, Zweck des Geldes und deinen Hinweis. Abbrechen stoppt die übrigen Briefe.
+
+Die Rezeptauswahl benötigt gespeicherte Rezeptdetails. Für Freunde und Gildenmitglieder ohne diese Daten kann Postfix keine Rezeptliste anbieten. Es werden keine Materialien von Bank oder Empfänger eingerechnet. Der Empfängerwechsel setzt Rezeptauswahl, Betrag und Hinweis zurück. Normales Porto kommt zum angegebenen Geldbetrag hinzu.
 
 ## Rezeptbücher aus dem Chat
 

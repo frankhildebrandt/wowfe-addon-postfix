@@ -115,6 +115,31 @@ local function mergeReagents(target, source)
     end
 end
 
+-- Store the complete bill of materials separately from broad profession hints.
+local function recipeDetails(id, info, schematic, profession)
+    local recipe = { recipeID = id, name = info.name or schematic.name or ("Rezept " .. id), slots = {} }
+    local basic = Enum and Enum.CraftingReagentType and Enum.CraftingReagentType.Basic or 0
+    for _, slot in ipairs(schematic.reagentSlotSchematics) do
+        if slot.reagentType == nil or slot.reagentType == basic then
+            local quantity = slot.quantityRequired
+            local alternatives = {}
+            for _, reagent in ipairs(slot.reagents or {}) do
+                if type(reagent.itemID) == "number" and reagent.itemID > 0 then
+                    alternatives[#alternatives + 1] = reagent.itemID
+                end
+            end
+            if type(quantity) ~= "number" or quantity <= 0 or quantity % 1 ~= 0 or #alternatives == 0
+                or (slot.slotInfo and (slot.slotInfo.requiredSkillRank or 0) > (profession.rank or 0)) then
+                recipe.unavailable = "Pflichtzutaten oder Mengen sind nicht vollständig lesbar."
+            else
+                recipe.slots[#recipe.slots + 1] = { quantity = quantity, alternatives = alternatives }
+            end
+        end
+    end
+    if #recipe.slots == 0 then recipe.unavailable = "Keine versendbaren Pflichtzutaten gespeichert." end
+    return recipe
+end
+
 -- Only reads the current profession. Never changes the player's recipe filters.
 -- Incomplete/filter-limited scans merge instead of destroying a previous scan.
 function P.Scan(character)
@@ -142,7 +167,7 @@ function P.Scan(character)
         return false, "Rezeptliste noch leer; Berufsfenster geöffnet lassen."
     end
 
-    local reagents, learnedIDs, complete, count = {}, {}, allRecipes, 0
+    local reagents, learnedIDs, details, complete, count = {}, {}, {}, allRecipes, 0
     for _, recipeID in ipairs(recipeIDs) do
         local info = api.GetRecipeInfo(recipeID)
         if not info then
@@ -153,6 +178,7 @@ function P.Scan(character)
                 complete = false
             else
                 learnedIDs[recipeID] = true
+                details[recipeID] = recipeDetails(recipeID, info, schematic, profession)
                 count = count + 1
                 for _, slot in ipairs(schematic.reagentSlotSchematics) do
                     local requiredRank = slot.slotInfo and slot.slotInfo.requiredSkillRank or 0
@@ -171,13 +197,16 @@ function P.Scan(character)
     character.recipes = character.recipes or {}
     local previous = character.recipes[profession.skillLineID]
     if not complete and previous then
+        for id, recipe in pairs(previous.details or {}) do
+            if not details[id] then details[id] = recipe end
+        end
         mergeReagents(reagents, previous.reagents)
         mergeReagents(learnedIDs, previous.recipeIDs)
         count = 0
         for _ in pairs(learnedIDs) do count = count + 1 end
     end
     character.recipes[profession.skillLineID] = {
-        reagents = reagents, recipeIDs = learnedIDs, recipeCount = count,
+        reagents = reagents, recipeIDs = learnedIDs, recipeCount = count, details = details,
         scannedAt = now(), complete = complete,
     }
     return true, profession.name .. ": " .. count .. " Rezepte gespeichert."

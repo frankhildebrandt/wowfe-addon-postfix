@@ -122,6 +122,13 @@ local function fixture(size, options)
         h.cursor = nil
     end
     C_Container = {
+        SplitContainerItem = function(bagID, slot, count)
+            local item = h.inventory[bagID .. ":" .. slot]
+            assert(not h.cursor and item and count > 0 and count < item.count)
+            h.cursor = copy(item)
+            h.cursor.count = count
+            item.count = item.count - count
+        end,
         PickupContainerItem = function(bagID, slot)
             assert(not h.cursor, "Never overwrite an existing cursor item")
             local key = bagID .. ":" .. slot
@@ -160,7 +167,7 @@ local function fixture(size, options)
         h.submitAttempts = h.submitAttempts + 1
         if options.sendBlocked then error("Simulated restricted send") end
         assert(not h.pending, "No second send while server answer is pending")
-        h.sent[#h.sent + 1] = { name = name, subject = subject, body = body, attachments = copy(h.attachments) }
+        h.sent[#h.sent + 1] = { name = name, subject = subject, body = body, attachments = copy(h.attachments), money = GetSendMailMoney() }
         h.pending = true
     end
     if options.existingAttachment then h.attachments[1] = { name = "Unrelated", itemID = 999, count = 1, link = "item:999" } end
@@ -168,6 +175,7 @@ local function fixture(size, options)
     assert(loadfile("Postfix/AutoSend.lua"))("Postfix", ns)
     h.A = ns.AutoSend
     function h.resetNative()
+        options.sendMoney, options.draftMoney = 0, 0
         SendMailNameEditBox:SetText("")
         SendMailSubjectEditBox:SetText("")
         SendMailBodyEditBox:SetText("")
@@ -495,5 +503,33 @@ for _, protection in ipairs({ "isBound", "inSet" }) do
     check(#h.sent == 0 and h.inventory["0:2"] and not h.A.IsRunning() and not h.ns.Automation.IsRunning(),
         "Live disenchant eligibility stops automatic submission after protection changes: " .. protection)
 end
+
+-- Recipe packages use exact quantities and attach their payment once.
+h = fixture(13)
+h.items[1].sourceCount, h.items[1].count = 20, 3
+check(h.A.Start(h.contact, h.items, { money = 12345, subject = "Auftrag", body = "Bitte herstellen." }), "Start recipe package with money and partial stack")
+h.advance(2)
+check(h.inventory["0:1"].count == 17 and h.sent[1].attachments[1].count == 3, "Only required quantity leaves inventory")
+check(h.sent[1].money == 12345 and h.sent[1].subject == "Auftrag (1/2)" and h.sent[1].body == "Bitte herstellen.", "First mail carries payment and job text")
+h.succeed(true); h.advance(2)
+check(h.sent[2].money == 0 and h.sent[2].body == "Bitte herstellen.", "Following mail repeats brief but never payment")
+h.succeed(false); h.advance(1)
+check(not h.A.IsRunning(), "Paid package completes on confirmed success")
+h = fixture(1, { funds = 12345 })
+check(h.A.Start(h.contact, h.items, { money = 12345 }), "Payment is validated again once postage is known")
+h.advance(1)
+check(#h.sent == 0 and not h.A.IsRunning(), "Payment plus postage must fit available funds")
+h = fixture(1)
+h.items[1].sourceCount, h.items[1].count = 20, 4
+h.inventory["0:1"].count = 19
+check(not h.A.Start(h.contact, h.items, { money = 1 }), "Changed source stack prevents package start")
+h = fixture(1)
+check(h.A.Start(h.contact, h.items, { money = 10 }), "Start paid package for mutation check")
+SetSendMailCOD(20); h.A.OnEvent("SEND_MAIL_COD_CHANGED")
+check(not h.A.IsRunning() and #h.sent == 0, "Unexpected COD cancels paid package")
+h = fixture(1)
+check(h.A.Start(h.contact, h.items, { money = 10 }), "Start package awaiting confirmation")
+h.advance(1); h.advance(21)
+check(#h.sent == 1 and not h.A.IsRunning(), "Paid mail is never retried on missing confirmation")
 
 print("Auto-send: " .. assertions .. " assertions passed")

@@ -262,4 +262,24 @@ C_TradeSkillUI = nil
 check(not P.Scan(newCharacter()), "No profession API is reported")
 check(not P.Scan(nil), "No current character is handled")
 
+resetAPI()
+character = newCharacter()
+info[10].name = "Heiltrank"
+schematics[10] = { reagentSlotSchematics = {
+    { reagentType = 0, quantityRequired = 2, reagents = { { itemID = 2447 }, { itemID = 2448 } } },
+    { reagentType = 1, quantityRequired = 1, reagents = { { itemID = 999 } } },
+} }
+assert(P.Scan(character))
+local detail = character.recipes[171].details[10]
+check(detail.name == "Heiltrank" and detail.slots[1].quantity == 2, "Recipe name and exact amounts persist")
+check(#detail.slots == 1 and #detail.slots[1].alternatives == 2 and not detail.unavailable, "Optional reagents excluded, alternatives preserved")
+C_TradeSkillUI.GetAllRecipeIDs = nil
+recipeIDs = { 13 }
+assert(P.Scan(character))
+check(character.recipes[171].details[10].name == "Heiltrank", "Partial scan preserves previous detailed recipes")
+C_TradeSkillUI.GetAllRecipeIDs = function() return recipeIDs end
+assert(P.Scan(character))
+check(not character.recipes[171].details[10], "Complete scan removes obsolete detailed recipes")
+check(character.recipes[171].details[13].unavailable, "Unknown quantities cannot be packed")
+
 print("Professions: " .. tests .. " assertions passed")
