@@ -9,6 +9,16 @@ end
 local player = { name = "Sender", realm = "Die Aldor", faction = "Alliance" }
 local db = M.NewDatabase()
 check(db.version == 2, "Fresh database uses corrected identity schema")
+local sender = { key = "93:sender" }
+check(M.GetMailSettings(db, sender).preselectMaterials == false, "Mail preselection defaults to off")
+M.GetMailSettings(db, sender).preselectMaterials = true
+db = M.NewDatabase(db)
+check(M.GetMailSettings(db, sender).preselectMaterials == true, "Mail preferences survive database reload")
+check(M.GetMailSettings(db, { key = "93:other" }).preselectMaterials == false,
+    "Mail preferences belong to each sender")
+M.GetMailSettings(db, sender).preselectMaterials = false
+check(M.GetMailSettings(M.NewDatabase(db), sender).preselectMaterials == false,
+    "Explicitly disabled mail preselection survives reload")
 local alchemy = { skillLineID = 171, name = "Alchemie", rank = 75, maxRank = 150 }
 local tailoring = { skillLineID = 197, name = "Schneiderei", rank = 120, maxRank = 150 }
 local own = M.SaveCharacter(db, {

@@ -4,6 +4,7 @@ ns.SuggestionsUI = UI
 
 local WIDTH, COLUMNS, ITEM_SIZE, GAP = 340, 6, 42, 7
 local panel, title, target, professions, scroll, content, emptyText, totals, status, send, cancel
+local preselect
 local itemButtons, groupButtons = {}, {}
 local visibleItems, visibleGroups, choices = {}, {}, {}
 local recipientKey, lastMessage, lastScan = nil, nil, nil
@@ -51,6 +52,8 @@ end
 
 local function RefreshSelection()
     local running = IsRunning()
+    preselect:SetChecked(ns.Model.GetMailSettings(ns.db, ns.current).preselectMaterials == true)
+    preselect:SetEnabled(not running and ns.db ~= nil and ns.current ~= nil)
     local selected, itemCount = SelectedItems()
     for _, button in ipairs(itemButtons) do
         if button.item then
@@ -188,7 +191,7 @@ local function SizePanel()
     local anchorHeight = anchor.GetHeight and anchor:GetHeight() or 0
     local height = anchorHeight > 100 and math.max(390, math.min(520, anchorHeight - 12)) or 424
     panel:SetHeight(height)
-    scroll:SetHeight(height - 218)
+    scroll:SetHeight(height - 244)
 end
 
 -- Lazily attaches a separate bag-style panel outside the native mail window.
@@ -229,9 +232,22 @@ function UI.Initialize()
     hint:SetJustifyH("LEFT")
     hint:SetText("Häkchen wählen Stapel zum Versenden aus.\nAusrüstung einzeln auswählen.")
 
+    preselect = CreateFrame("CheckButton", "PostfixPreselectMaterials", panel, "UICheckButtonTemplate")
+    preselect:SetPoint("TOPLEFT", 12, -106)
+    preselect:SetSize(24, 24)
+    local preselectLabel = preselect:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    preselectLabel:SetPoint("LEFT", preselect, "RIGHT", 2, 0)
+    preselectLabel:SetText("Materialien vorauswählen")
+    preselect:SetScript("OnClick", function(self)
+        if IsRunning() or not ns.db or not ns.current then return end
+        ns.Model.GetMailSettings(ns.db, ns.current).preselectMaterials = self:GetChecked() == true
+        choices, lastMessage = {}, nil
+        UI.Refresh()
+    end)
+
     scroll = CreateFrame("ScrollFrame", "PostfixSuggestionsScroll", panel, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 15, -111)
-    scroll:SetPoint("TOPRIGHT", -33, -111)
+    scroll:SetPoint("TOPLEFT", 15, -137)
+    scroll:SetPoint("TOPRIGHT", -33, -137)
     scroll:SetHeight(206)
     content = CreateFrame("Frame", "PostfixSuggestionsContent", scroll)
     content:SetSize(292, 206)
@@ -362,7 +378,10 @@ function UI.Refresh()
             for index, item in ipairs(group.items) do
                 itemIndex = itemIndex + 1
                 local fingerprint = Fingerprint(item)
-                if choices[fingerprint] == nil then choices[fingerprint] = item.defaultSelected == true end
+                if choices[fingerprint] == nil then
+                    choices[fingerprint] = item.defaultSelected == true
+                        and ns.Model.GetMailSettings(ns.db, ns.current).preselectMaterials == true
+                end
                 kept[fingerprint] = choices[fingerprint]
                 visibleItems[#visibleItems + 1] = item
                 local button = itemButtons[itemIndex] or MakeItemButton(itemIndex)

@@ -69,9 +69,20 @@ function M.NewDatabase(existing)
     if db.version == nil then db.version = 2 end
     if type(db.characters) ~= "table" then db.characters = {} end
     if type(db.socials) ~= "table" then db.socials = {} end
+    if type(db.recipeBooks) ~= "table" then db.recipeBooks = {} end
     if type(db.automations) ~= "table" then db.automations = {} end
+    if type(db.mailSettings) ~= "table" then db.mailSettings = {} end
     if db.version == 1 then db.hasLegacyIdentities = true end
     return db
+end
+
+function M.GetMailSettings(db, character)
+    if not db or not character or not character.key then return { preselectMaterials = false } end
+    if type(db.mailSettings) ~= "table" then db.mailSettings = {} end
+    if type(db.mailSettings[character.key]) ~= "table" then
+        db.mailSettings[character.key] = { preselectMaterials = false }
+    end
+    return db.mailSettings[character.key]
 end
 
 function M.SaveCharacter(db, character)
@@ -193,6 +204,25 @@ function M.MigrateCharacter(db, current)
     return true
 end
 
+-- The book catalogue is account-wide, including records outside the mail realm.
+function M.FindRecipeBooks(db, query)
+    local result = {}
+    query = searchKey(query)
+    for _, contact in pairs(db.recipeBooks or {}) do
+        local searchable = searchKey(contact.name .. " " .. M.DescribeProfessions(contact))
+        if query == "" or searchable:find(query, 1, true) then result[#result + 1] = contact end
+    end
+    table.sort(result, function(a, b) return a.key < b.key end)
+    return result
+end
+
+function M.GetBooks(contact)
+    local books = {}
+    for _, book in pairs(contact.books or {}) do books[#books + 1] = book end
+    table.sort(books, function(a, b) return a.name < b.name end)
+    return books
+end
+
 function M.DescribeProfessions(contact)
     local descriptions = {}
     for _, profession in ipairs(contact.professions or {}) do
@@ -201,6 +231,9 @@ function M.DescribeProfessions(contact)
             description = description .. " " .. profession.rank .. "/" .. profession.maxRank
         end
         descriptions[#descriptions + 1] = description
+    end
+    for _, book in ipairs(M.GetBooks(contact)) do
+        descriptions[#descriptions + 1] = book.name .. " (Rezeptbuch)"
     end
     return table.concat(descriptions, " · ")
 end
@@ -214,6 +247,7 @@ function M.BuildGroups(db, currentCharacter, query)
         { id = "own", label = "Eigene Charaktere", contacts = {} },
         { id = "friends", label = "Freunde", contacts = {} },
         { id = "guild", label = "Gilde", contacts = {} },
+        { id = "chat", label = "Rezeptbücher aus dem Chat", contacts = {} },
     }
     local seen = { [currentKey] = true }
     query = searchKey(query)
@@ -230,6 +264,8 @@ function M.BuildGroups(db, currentCharacter, query)
         local contact = copy(character)
         contact.name, contact.realm, contact.key = name, realm, key
         contact.realmID = characterRealmID or currentRealmID
+        local remembered = (db.recipeBooks or {})[key]
+        if remembered then contact.books = copy(remembered.books) end
         contact.mailName = name
         local searchable = searchKey(name .. " " .. M.DescribeProfessions(contact))
         if query == "" or searchable:find(query, 1, true) then
@@ -243,6 +279,8 @@ function M.BuildGroups(db, currentCharacter, query)
     end
     for _, character in ipairs(social.friends or {}) do add(groups[2], character) end
     for _, character in ipairs(social.guild or {}) do add(groups[3], character) end
+
+    for _, character in pairs(db.recipeBooks or {}) do add(groups[4], character) end
 
     local result = {}
     for _, group in ipairs(groups) do

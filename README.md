@@ -22,9 +22,9 @@ Die Datei `Postfix.toc` muss direkt im Ordner `AddOns/Postfix` liegen. Den verwe
 1. Jeden eigenen Charakter einmal mit aktiviertem Postfix einloggen. Name, Realm, Fraktion, Berufe und Berufsfortschritt werden automatisch kontoweit gespeichert.
 2. Auf jedem Twink die einzelnen Berufsfenster öffnen und kurz geöffnet lassen. Postfix liest die gelernten Rezepte und deren Zutaten ein. Auch Kochen und Erste Hilfe werden erfasst, soweit der Client dafür Rezepte anbietet.
 3. Auf dem versendenden Charakter den Briefkasten und den Reiter **Post senden** öffnen.
-4. Den kleinen Pfeil rechts neben **An** anklicken. Die Reihenfolge ist **Eigene Charaktere → Freunde → Gilde**. Suche nach Namen oder Berufen; Pfeiltasten und Enter wählen den Empfänger aus. Direktes Tippen im Feld **An** filtert die Liste ebenfalls; die Tastaturauswahl steht im Suchfeld des Dropdowns zur Verfügung.
+4. Den kleinen Pfeil rechts neben **An** anklicken. Die Reihenfolge ist **Eigene Charaktere → Freunde → Gilde → Rezeptbücher aus dem Chat**. Suche nach Namen oder Berufen; Pfeiltasten und Enter wählen den Empfänger aus. Direktes Tippen im Feld **An** filtert die Liste ebenfalls; die Tastaturauswahl steht im Suchfeld des Dropdowns zur Verfügung.
 5. Rechts neben dem Postfenster erscheint die **Postfix-Versandtasche**. Sie zeigt passende Gegenstände aus dem getragenen Inventar, gruppiert nach Stoffen, Leder, Kräutern, Erzen, Verzauberungsmaterial, weiteren Berufsgruppen und Entzaubern.
-6. Die Häkchen wählen ganze Stapel aus. Materialien sind zunächst ausgewählt; ein Klick auf einen Gegenstand oder eine Materialüberschrift wählt einzelne Stapel bzw. die gesamte Gruppe ab oder an. **Ausrüstung zum Entzaubern muss einzeln ausgewählt werden.** Der Tooltip erklärt die Zuordnung und zeigt den Gegenstand.
+6. Die Häkchen wählen ganze Stapel aus. Zunächst ist nichts ausgewählt. Mit **Materialien vorauswählen** in der Versandtasche kannst du die automatische Vorauswahl einschalten; diese Einstellung wird pro Absender gespeichert und gilt auch nach Empfängerwechsel und `/reload`. Umschalten setzt die aktuelle Auswahl zurück. Ein Klick auf einen Gegenstand oder eine Materialüberschrift wählt einzelne Stapel bzw. die gesamte Gruppe ab oder an. **Ausrüstung zum Entzaubern muss einzeln ausgewählt werden.** Der Tooltip erklärt die Zuordnung und zeigt den Gegenstand. Gespeicherte Versandregeln arbeiten unabhängig von dieser Vorauswahl.
 7. **Auto senden** verschickt die ausgewählten Stapel an den angezeigten Empfänger. Bei mehr als zwölf Stapeln entstehen mehrere Briefe. **Abbrechen** stoppt die weitere Warteschlange.
 
 In geöffneten Blizzard-Taschen erhalten dieselben passenden Gegenstände zusätzlich einen **goldenen Rahmen mit türkisfarbener Markierung**. Manuelles Anhängen und Versenden bleibt ebenfalls möglich.
@@ -45,6 +45,14 @@ In der Versandtasche **Rezeptpaket …** öffnen. Die Liste zeigt die gespeicher
 4. **Rezeptpaket senden** verschickt das Paket. Bei mehr als zwölf Stapeln werden mehrere Briefe erstellt; der Geldbetrag wird **einmalig im ersten Brief** beigefügt. Jeder Brief nennt Rezept, Anzahl der Herstellungen, Zweck des Geldes und deinen Hinweis. Abbrechen stoppt die übrigen Briefe.
 
 Die Rezeptauswahl benötigt gespeicherte Rezeptdetails. Für Freunde und Gildenmitglieder ohne diese Daten kann Postfix keine Rezeptliste anbieten. Es werden keine Materialien von Bank oder Empfänger eingerechnet. Der Empfängerwechsel setzt Rezeptauswahl, Betrag und Hinweis zurück. Normales Porto kommt zum angegebenen Geldbetrag hinzu.
+
+## Rezeptbücher aus dem Chat
+
+Postfix beobachtet automatisch alle beigetretenen öffentlichen und eigenen Chatkanäle sowie Sagen, Schreien, Flüstern, Gruppe, Schlachtzug, Gilde, Offizierschat und Community-Nachrichten, soweit der Client sie dem Addon zugänglich macht. Es speichert gepostete Berufslinks mit vollständigem Charakternamen, Realm und dem Zeitpunkt des letzten Posts. Mehrere Berufe bleiben getrennt erhalten; erneute Posts aktualisieren den jeweiligen Eintrag. Weitergeleitete Bücher werden dem weiterleitenden Spieler nicht als eigener Beruf zugeordnet.
+
+Die Rezeptbücher liegen **accountweit** in `PostfixDB.recipeBooks` und sind auf allen Twinks verfügbar, auch wenn diese den Spieler weder als Freund noch in der Gilde haben. `/postfix rezepte` zeigt alle gespeicherten Bücher als anklickbare Chatlinks; `/postfix rezepte Name` oder `/postfix rezepte Alchemie` filtert die Liste. Am Briefkasten lassen sich dieselben Links per **Rechtsklick auf einen Empfänger** anzeigen. Ein Klick auf den ausgegebenen Link öffnet das native Rezeptbuch, sofern der Client die verlinkten Daten noch laden kann.
+
+Gespeichert wird der Berufslink. Das Empfangen eines Links öffnet kein Fenster und liest keine Rezeptzutaten ein. Die genaue Materialzuordnung verwendet weiterhin eigene Berufsscans. Es werden keine vollständigen Chatverläufe gespeichert. Nach Ausloggen oder `/reload` bleiben die Bücher erhalten; Nachrichten vor dem Aktivieren des Addons und nicht zugängliche oder geschützte Nachrichten können nicht nachträglich erfasst werden.
 
 ## Automationen einrichten
 
@@ -95,6 +103,7 @@ Der manuelle Stapelversand startet durch einen Klick auf **Auto senden**. Aktivi
 | --- | --- |
 | `/postfix` | Kurze Bedienhilfe |
 | `/postfix scan` | Aktuell geöffneten eigenen Beruf erneut einlesen |
+| `/postfix rezepte [Name oder Beruf]` | Accountweit gespeicherte Rezeptbücher als anklickbare Links anzeigen |
 | `/postfix status` | Anzahl gespeicherter Charaktere und Berufe sowie Client-Version anzeigen |
 | `/postfix automation` | Versandregeln und automatischen Händlerverkauf konfigurieren |
 
@@ -116,3 +125,5 @@ Für den Spieltest: zwei Twinks mit unterschiedlichen Berufen erfassen, einen Tw
 Für die Automationen: zunächst eine Regel mit wenigen günstigen Items an einen eigenen Twink anlegen. Den Briefkasten schließen und erneut öffnen, Empfänger, Porto und zugestellte Stapel prüfen. Danach zwei Empfänger mit überschneidenden Regeln, mehr als zwölf Stapel, Abbruch und einen vorhandenen Entwurf testen. Die Gruppe **Entzaubern** mit günstiger, nicht gebundener Ausrüstung und einem ausreichend geübten Verzauberer prüfen; seelengebundene Teile, Ausrüstungssets und Items oberhalb dessen Fertigkeit müssen erhalten bleiben. Den grauen Händlerverkauf separat mit grauen und weißen Items prüfen. Anschließend die neue Kleidungsoption getrennt mit günstigeren, gleichwertigen und besseren Teilen sowie entzauberbaren Gegenständen testen. Ein schlechteres Teil zuvor in einem Ausrüstungsset speichern und prüfen, dass es erhalten bleibt; Ringe und Schmuckstücke auch mit einem leeren oder schlechteren zweiten Slot prüfen. Einstellungen nach `/reload` und auf einem anderen Absender kontrollieren.
 
 Die Schnittstellen wurden mit dem [Forever-UI-Quellcode von Blizzard](https://github.com/Gethe/wow-ui-source/tree/forever) und einem [aus dem Forever-Client exportierten API-Dump](https://atraeau.github.io/WoW-Addons/api.json) abgeglichen. Die Interface-Version wird gezielt verwendet; sie wird nicht als Erkennung einer alten Classic-API interpretiert.
+
+Für die Rezeptbuchprüfung: einen Berufslink in Handel, Gilde und Flüstern posten lassen, mehrere Berufe desselben Spielers und erneutes Posten prüfen. Dann `/reload` ausführen und einen anderen Twink einloggen; `/postfix rezepte Name` muss die Bücher weiterhin anzeigen. Einen fremden Link durch einen anderen Spieler weiterleiten lassen: Er darf diesem Spieler nicht als eigener Beruf zugeordnet werden.
