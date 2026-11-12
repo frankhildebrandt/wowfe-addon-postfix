@@ -179,12 +179,16 @@ check(third.id > second.id, "Deleted IDs are never reused for a new rule")
 local reload = fixture({ db = h.ns.db })
 check(#reload.A.GetSettings().rules == 2 and reload.A.GetSettings().rules[1].id == second.id,
     "Existing database reload keeps sender rules and their ordering")
+local disenchantRule = assert(h.A.SaveRule({ recipientKey = h.first.key, groups = { disenchant = true } }))
+check(disenchantRule.groups.disenchant and not next(disenchantRule.items),
+    "Disenchant equipment can be selected as a whole automation group without individual item IDs")
+local disenchantReload = fixture({ db = h.ns.db }).A.GetSettings()
+check(disenchantReload.rules[3].groups.disenchant, "Reload preserves the opt-in disenchant group")
 for label, invalid in pairs({
     recipient = { recipientKey = "missing", groups = { cloth = true } },
     self = { recipientKey = h.ns.current.key, groups = { cloth = true } },
     empty = { recipientKey = h.first.key },
     group = { recipientKey = h.first.key, groups = { missing = true } },
-    disenchant = { recipientKey = h.first.key, groups = { disenchant = true } },
     negativeID = { recipientKey = h.first.key, items = { [-1] = true } },
     fractionalID = { recipientKey = h.first.key, items = { [1.5] = true } },
     stale = { id = 1000, recipientKey = h.first.key, groups = { cloth = true } },

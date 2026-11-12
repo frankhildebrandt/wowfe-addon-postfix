@@ -165,4 +165,27 @@ original1.isBound = false
 rule.items = { [1001] = true }
 sets["0:6"] = true
 check(I.ReadSlot(manualTarget, 0, 6, rule) == nil, "Explicit gear rule cannot bypass equipment-set exclusions")
+sets["0:6"] = nil
+gear.bindType = 2
+local disenchantRule = { groups = { disenchant = true }, items = {} }
+snapshot = I.Scan(target, disenchantRule)
+check(snapshot.totalStacks == 1 and snapshot.groups[1].id == "disenchant"
+    and snapshot.groups[1].items[1].itemID == 1001,
+    "Automatic disenchant scan includes unbound bind-on-equip gear and excludes unselected materials")
+check(I.ReadSlot(target, 0, 6) and not I.ReadSlot(target, 0, 6).defaultSelected,
+    "Opting into an automatic disenchant group does not preselect gear in the manual shipment bag")
+gearInfo.isBound = true
+check(I.ReadSlot(target, 0, 6, disenchantRule) == nil, "Automatic disenchant group cannot mail soulbound equipment")
+gearInfo.isBound = false
+tooltips[1001].lines[3] = { leftText = ITEM_SOULBOUND }
+check(I.ReadSlot(target, 0, 6, disenchantRule) == nil, "Native soulbound tooltip also blocks automatic disenchant mail")
+tooltips[1001].lines[3] = nil
+sets["0:6"] = true
+check(I.ReadSlot(target, 0, 6, disenchantRule) == nil, "Automatic disenchant group preserves saved equipment sets")
+sets["0:6"] = nil
+target.professions[2].rank = 49
+check(I.Scan(target, disenchantRule).totalStacks == 0, "Automatic disenchant scan excludes gear above recipient skill")
+target.professions[2].rank = 50
+tooltips[1001].lines[3] = { leftText = ITEM_DISENCHANT_NOT_DISENCHANTABLE }
+check(I.ReadSlot(target, 0, 6, disenchantRule) == nil, "Native non-disenchantability overrides automation group selection")
 print("Inventory: " .. tests .. " assertions passed")
