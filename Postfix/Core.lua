@@ -25,10 +25,10 @@ local function updateStatus()
             for _, profession in ipairs(contact.professions or {}) do
                 if not (contact.recipes and contact.recipes[profession.skillLineID]) then missing = missing + 1 end
             end
-            message = contact.name .. ": passende Rezeptzutaten werden in offenen Taschen markiert."
+            message = contact.name .. ": passende Berufsgegenstände werden in der Versandtasche angezeigt."
             if missing > 0 then message = message .. " Weitere Berufe noch nicht eingelesen." end
         elseif ns.db.characters[contact.key] then
-            message = contact.name .. ": einmal einloggen und Berufsfenster öffnen, um Rezepte einzulesen."
+            message = contact.name .. ": Berufsgruppen verfügbar; für genaue Rezeptzutaten die Berufsfenster öffnen."
         else
             message = contact.name .. ": keine Rezeptdaten bekannt."
         end

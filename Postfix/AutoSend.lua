@@ -81,6 +81,9 @@ function A.Cancel(reason)
         flightLock = r
         message = message .. " Der gestartete Brief kann noch zugestellt werden."
     end
+    if r.sentMails > 0 then
+        message = message .. " Bereits bestätigt: " .. r.sentStacks .. " Stapel in " .. r.sentMails .. " Briefen."
+    end
     unlockNativeButton()
     setStatus(message)
 end
@@ -120,6 +123,12 @@ local function attachmentMatches(index, record)
     local _, id, _, count = GetSendMailItem(index)
     return id == record.itemID and count == record.count
         and itemLink(GetSendMailItemLink(index)) == itemLink(record.link)
+end
+
+local function attachmentDataReady(index)
+    if not HasSendMailItem(index) then return false end
+    local _, id, _, count = GetSendMailItem(index)
+    return type(id) == "number" and type(count) == "number" and type(GetSendMailItemLink(index)) == "string"
 end
 
 local function validateBatch(r)
@@ -167,7 +176,7 @@ advance = function(r)
             r.nextIndex = r.nextIndex + 1
             r.waiting, r.state, r.deadline = nil, "attach", clock() + ATTACH_TIMEOUT
             progress(r)
-        elseif HasSendMailItem(r.waiting.index) then
+        elseif attachmentDataReady(r.waiting.index) then
             A.Cancel("Ein Anhang wurde verändert; Versand gestoppt."); return
         elseif clock() >= r.deadline then
             A.Cancel("Gegenstand konnte nicht angehängt werden; Versand gestoppt."); return

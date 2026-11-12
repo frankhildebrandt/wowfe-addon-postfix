@@ -212,6 +212,18 @@ h.A.OnEvent("MAIL_SEND_SUCCESS")
 h.advance(1)
 check(#h.sent == 2, "Duplicate success after completion never resends anything")
 
+h = fixture(1)
+local readyAttachmentInfo = GetSendMailItem
+assert(h.A.Start(h.contact, h.items))
+GetSendMailItem = function() return nil end
+h.advance(0.4)
+check(h.A.IsRunning() and #h.sent == 0, "An existing attachment with pending metadata is awaited without sending")
+GetSendMailItem = readyAttachmentInfo
+h.advance(1)
+check(#h.sent == 1 and h.A.IsRunning(), "A fully resolved attachment is verified and sent once")
+h.succeed(true)
+h.advance(1)
+
 h = fixture(13)
 assert(h.A.Start(h.contact, h.items))
 h.advance(2)
