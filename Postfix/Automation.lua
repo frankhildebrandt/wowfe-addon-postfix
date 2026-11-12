@@ -83,7 +83,7 @@ function A.SaveRule(rule)
     local count = 0
     for id, selected in pairs(rule.groups or {}) do
         if selected then
-            if not ns.Rules.GroupLabels[id] or id == "disenchant" then return nil, "Ungültige Itemgruppe." end
+            if not ns.Rules.GroupLabels[id] then return nil, "Ungültige Itemgruppe." end
             saved.groups[id], count = true, count + 1
         end
     end
