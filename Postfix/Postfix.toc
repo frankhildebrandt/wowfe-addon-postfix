@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Postfix
-## Notes: Mail rules, grouped recipients, material highlights and grey-item auto-sale for WoW Forever.
-## Notes-deDE: Versandregeln, Empfängersuche, Berufsmarkierungen und automatischer Verkauf grauer Items.
+## Notes: Mail rules, grouped recipients, material highlights and automatic junk and lower-level gear sales for WoW Forever.
+## Notes-deDE: Versandregeln, Empfängersuche, Berufsmarkierungen und automatischer Verkauf grauer Items und schlechterer Kleidung.
 ## Author: Frank
 ## Version: 0.3.0
 ## SavedVariables: PostfixDB
@@ -10,6 +10,7 @@ Model.lua
 Professions.lua
 Rules.lua
 Inventory.lua
+Equipment.lua
 MailUI.lua
 Bags.lua
 AutoSend.lua

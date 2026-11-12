@@ -20,11 +20,11 @@ end
 
 -- Settings belong to the logged-in sender; other characters keep their own rules.
 function A.GetSettings()
-    if not ns.db or not ns.current then return { enabled = false, sellGrey = false, rules = {} } end
+    if not ns.db or not ns.current then return { enabled = false, sellGrey = false, sellWorseGear = false, rules = {} } end
     local key = ns.current.key
     local settings = ns.db.automations[key]
     if type(settings) ~= "table" then
-        settings = { enabled = false, sellGrey = false, rules = {}, nextID = 1 }
+        settings = { enabled = false, sellGrey = false, sellWorseGear = false, rules = {}, nextID = 1 }
         ns.db.automations[key] = settings
     end
     if type(settings.rules) ~= "table" then settings.rules = {} end
@@ -54,6 +54,11 @@ end
 
 function A.SetSellGrey(enabled)
     A.GetSettings().sellGrey = enabled == true
+    refresh()
+end
+
+function A.SetSellWorseGear(enabled)
+    A.GetSettings().sellWorseGear = enabled == true
     refresh()
 end
 

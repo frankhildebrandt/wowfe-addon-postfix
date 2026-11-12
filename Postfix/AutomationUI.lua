@@ -2,7 +2,7 @@ local _, ns = ...
 local UI = {}
 ns.AutomationUI = UI
 
-local panel, enabled, sellGrey, ruleEnabled, recipient, itemInput, itemNames, status, remove
+local panel, enabled, sellGrey, sellWorseGear, ruleEnabled, recipient, itemInput, itemNames, status, remove
 local ruleScroll, ruleContent, picker, contactScroll, contactContent
 local ruleRows, contactRows, groupChecks = {}, {}, {}
 local draft, contacts, syncing = nil, {}, false
@@ -184,6 +184,7 @@ function UI.Refresh()
     local settings = ns.Automation.GetSettings()
     enabled:SetChecked(settings.enabled == true)
     sellGrey:SetChecked(settings.sellGrey == true)
+    sellWorseGear:SetChecked(settings.sellWorseGear == true)
     contacts = ReadContacts()
     for index, rule in ipairs(settings.rules) do
         local row = ruleRows[index]
@@ -218,7 +219,7 @@ function UI.Initialize()
     if panel then return true end
     if not ns.db or not ns.current or not ns.Automation then return false end
     panel = CreateFrame("Frame", "PostfixAutomationPanel", UIParent, "BackdropTemplate")
-    panel:SetSize(770, 584)
+    panel:SetSize(770, 632)
     panel:SetPoint("CENTER")
     panel:SetFrameStrata("DIALOG")
     panel:EnableMouse(true)
@@ -240,28 +241,32 @@ function UI.Initialize()
         function(self) ns.Automation.SetEnabled(self:GetChecked() == true); UI.Refresh() end)
     sellGrey = Checkbox("PostfixAutomationSellGrey", panel, "Graue Gegenstände beim Händler automatisch verkaufen", 20, -91, 620,
         function(self) ns.Automation.SetSellGrey(self:GetChecked() == true); UI.Refresh() end)
-    Label(panel, "Regeln werden der Reihe nach geprüft. Bei Überschneidungen gewinnt die erste Regel.", 22, -124, 715)
-    Label(panel, "Versandregeln", 22, -153, 204, "GameFontNormal")
-    Button("PostfixAutomationNew", panel, "Neue Regel", 22, -177, 194, function() LoadRule(nil) end)
-    ruleScroll, ruleContent = Scroll("PostfixAutomationRules", panel, 22, -211, 194, 279)
+    sellWorseGear = Checkbox("PostfixAutomationSellWorseGear", panel,
+        "Schlechtere, nicht entzauberbare Ausrüstung beim Händler automatisch verkaufen\n"
+            .. "Nur niedrigere Gegenstandsstufe; Ausrüstungssets bleiben geschützt.", 20, -117, 700,
+        function(self) ns.Automation.SetSellWorseGear(self:GetChecked() == true); UI.Refresh() end)
+    Label(panel, "Regeln werden der Reihe nach geprüft. Bei Überschneidungen gewinnt die erste Regel.", 22, -172, 715)
+    Label(panel, "Versandregeln", 22, -201, 204, "GameFontNormal")
+    Button("PostfixAutomationNew", panel, "Neue Regel", 22, -225, 194, function() LoadRule(nil) end)
+    ruleScroll, ruleContent = Scroll("PostfixAutomationRules", panel, 22, -259, 194, 279)
     panel.empty = Label(ruleContent, "Noch keine Regeln.\n„Neue Regel“ anlegen.", 4, -12, 180)
-    ruleEnabled = Checkbox("PostfixAutomationRuleEnabled", panel, "Regel aktiv", 254, -151, 180)
-    Label(panel, "Empfänger suchen und in der Liste auswählen", 257, -183, 480)
-    recipient = Editbox("PostfixAutomationRecipient", panel, 262, -203, 447, 24)
-    Button("PostfixAutomationRecipients", panel, "…", 713, -203, 30, function()
+    ruleEnabled = Checkbox("PostfixAutomationRuleEnabled", panel, "Regel aktiv", 254, -199, 180)
+    Label(panel, "Empfänger suchen und in der Liste auswählen", 257, -231, 480)
+    recipient = Editbox("PostfixAutomationRecipient", panel, 262, -251, 447, 24)
+    Button("PostfixAutomationRecipients", panel, "…", 713, -251, 30, function()
         if picker:IsShown() then picker:Hide() else ShowContacts("") end
     end)
-    Label(panel, "Ganze Gruppen", 257, -241, 480, "GameFontNormalSmall")
+    Label(panel, "Ganze Gruppen", 257, -289, 480, "GameFontNormalSmall")
     local index = 0
     for _, id in ipairs(ns.Rules.GroupOrder) do
         if id ~= "disenchant" then
             index = index + 1
             groupChecks[id] = Checkbox("PostfixAutomationGroup_" .. id, panel, ns.Rules.GroupLabels[id],
-                254 + ((index - 1) % 2) * 244, -263 - math.floor((index - 1) / 2) * 24, 215)
+                254 + ((index - 1) % 2) * 244, -311 - math.floor((index - 1) / 2) * 24, 215)
         end
     end
-    Label(panel, "Einzelne Items: IDs durch Leerzeichen/Komma trennen oder Item hierher ziehen.", 257, -414, 481)
-    itemInput = Editbox("PostfixAutomationItems", panel, 262, -448, 476, 25)
+    Label(panel, "Einzelne Items: IDs durch Leerzeichen/Komma trennen oder Item hierher ziehen.", 257, -462, 481)
+    itemInput = Editbox("PostfixAutomationItems", panel, 262, -496, 476, 25)
     itemInput:SetScript("OnTextChanged", RefreshItemNames)
     itemInput:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     itemInput:SetScript("OnReceiveDrag", function(self)
@@ -272,19 +277,19 @@ function UI.Initialize()
         self:SetText(text .. (text ~= "" and ", " or "") .. tostring(id))
         ClearCursor()
     end)
-    itemNames = Label(panel, "", 257, -480, 481, "GameFontDisableSmall")
+    itemNames = Label(panel, "", 257, -528, 481, "GameFontDisableSmall")
     itemNames:SetWordWrap(false)
     itemNames:SetHeight(16)
-    Label(panel, "Item-Regeln versenden alle passenden Stapel dieser ID, auch Ausrüstung.", 257, -502, 481, "GameFontDisableSmall")
-    status = Label(panel, "", 22, -548, 724)
-    Button("PostfixAutomationSave", panel, "Regel speichern", 257, -522, 151, Save)
-    remove = Button("PostfixAutomationDelete", panel, "Regel löschen", 418, -522, 127, function()
+    Label(panel, "Item-Regeln versenden alle passenden Stapel dieser ID, auch Ausrüstung.", 257, -550, 481, "GameFontDisableSmall")
+    status = Label(panel, "", 22, -596, 724)
+    Button("PostfixAutomationSave", panel, "Regel speichern", 257, -570, 151, Save)
+    remove = Button("PostfixAutomationDelete", panel, "Regel löschen", 418, -570, 127, function()
         if draft.id then ns.Automation.DeleteRule(draft.id); LoadRule(nil); UI.Refresh(); status:SetText("Regel gelöscht.") end
     end)
-    panel.stop = Button("PostfixAutomationStop", panel, "Versand stoppen", 574, -522, 169, function()
+    panel.stop = Button("PostfixAutomationStop", panel, "Versand stoppen", 574, -570, 169, function()
         ns.Automation.Cancel("Automatischer Versand abgebrochen."); UI.Refresh()
     end)
-    panel.queueStatus = Label(panel, "", 22, -506, 198, "GameFontDisableSmall")
+    panel.queueStatus = Label(panel, "", 22, -554, 198, "GameFontDisableSmall")
     panel.queueStatus:SetHeight(36)
     picker = CreateFrame("Frame", "PostfixAutomationPicker", panel, "BackdropTemplate")
     picker:SetPoint("TOPLEFT", recipient, "BOTTOMLEFT", -6, -3)

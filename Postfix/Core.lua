@@ -310,7 +310,7 @@ SlashCmdList.POSTFIX = function(input)
     else
         say("Am Briefkasten im Reiter „Post senden“ den Pfeil neben „An“ öffnen; nach Name oder Beruf suchen.")
         say("Jeden Twink einmal einloggen und die Berufsfenster öffnen. /postfix scan liest erneut ein; /postfix status zeigt gespeicherte Daten.")
-        say("/postfix automation öffnet Versandregeln und den automatischen Verkauf grauer Items.")
+        say("/postfix automation öffnet Versandregeln und den automatischen Händlerverkauf.")
     end
 end
 

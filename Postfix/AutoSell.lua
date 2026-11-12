@@ -19,7 +19,7 @@ end
 
 local function enabled()
     local settings = ns.Automation and ns.Automation.GetSettings()
-    return settings and settings.sellGrey == true
+    return settings and (settings.sellGrey == true or settings.sellWorseGear == true)
 end
 
 local function allowed()
@@ -53,19 +53,28 @@ local function sameItem(a, b)
     return a and b and a.itemID == b.itemID and a.count == b.count and a.link == b.link
 end
 
--- Missing item data is loaded once, while quest and equipment-set checks fail closed.
+-- Recheck protection, native disenchant evidence and equipped levels before selling.
 local function salePrice(item)
-    if item.hasNoValue or (item.quality ~= nil and item.quality ~= 0) then return nil, false end
+    local settings = ns.Automation.GetSettings()
+    if item.hasNoValue then return nil, false end
     local quest = call(C_Container.GetContainerItemQuestInfo, item.bagID, item.slot)
     if type(quest) ~= "table" or not readable(quest.isQuestItem) or not readable(quest.questID)
         or quest.isQuestItem ~= false or quest.questID then return nil, false end
-    if C_Container.GetContainerItemEquipmentSetInfo
-        and call(C_Container.GetContainerItemEquipmentSetInfo, item.bagID, item.slot) ~= false then return nil, false end
-    local ok, name, _, quality, _, _, _, _, _, _, _, price = pcall(C_Item.GetItemInfo, item.link)
+    if call(C_Container.GetContainerItemEquipmentSetInfo, item.bagID, item.slot) ~= false then return nil, false end
+    local ok, name, _, quality, _, _, _, _, _, equipLoc, _, price, classID = pcall(C_Item.GetItemInfo, item.link)
     if not ok or not readable(name) or not readable(quality) or not readable(price) then return nil, false end
     if name == nil or quality == nil or price == nil then return nil, true end
-    if quality == 0 and type(price) == "number" and price > 0 then return price, false end
-    return nil, false
+    if type(price) ~= "number" or price <= 0 or (item.quality ~= nil and item.quality ~= quality) then return nil, false end
+    if quality == 0 and settings.sellGrey == true then return price, false end
+    if settings.sellWorseGear ~= true or not ns.Equipment or not ns.Inventory
+        or not readable(classID) or not readable(equipLoc)
+        or classID ~= 4 or type(equipLoc) ~= "string" then return nil, false end
+    local tooltip, pending = ns.Inventory.ReadTooltip(item.bagID, item.slot)
+    if not tooltip or tooltip.cannotDisenchant ~= true then return nil, pending end
+    local worse
+    worse, pending = ns.Equipment.IsWorse(item.link, equipLoc, classID)
+    if worse then return price, false end
+    return nil, pending
 end
 
 local function stop(reason)
@@ -73,7 +82,7 @@ local function stop(reason)
     run = nil
     if not r then return end
     if r.sold > 0 or reason then
-        local message = r.sold .. " graue Gegenstände verkauft (" .. r.stacks .. " Stapel)."
+        local message = r.sold .. " Gegenstände verkauft (" .. r.stacks .. " Stapel)."
         if reason then message = message .. " " .. reason end
         if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cffefc76aPostfix:|r " .. message) end
     end
@@ -134,12 +143,15 @@ local function start()
         or type(InCombatLockdown) ~= "function" or type(C_Item.GetItemInfo) ~= "function"
         or type(C_Container.UseContainerItem) ~= "function" then return end
     local r = { items = {}, requested = {}, index = 1, sold = 0, stacks = 0, deadline = GetTime() + TIMEOUT }
+    local settings = ns.Automation.GetSettings()
     for bagID = 0, lastBag() do
         local slots = call(C_Container.GetContainerNumSlots, bagID)
         if type(slots) == "number" then
             for slot = 1, slots do
                 local item = identity(bagID, slot)
-                if item and (item.quality == nil or item.quality == 0) then r.items[#r.items + 1] = item end
+                if item and (settings.sellWorseGear == true or item.quality == nil or item.quality == 0) then
+                    r.items[#r.items + 1] = item
+                end
             end
         end
     end

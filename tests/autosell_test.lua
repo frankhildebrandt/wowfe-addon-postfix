@@ -13,8 +13,8 @@ end
 
 local function fixture(options)
     options = options or {}
-    local h = { now = 0, money = 1000, timers = {}, items = {}, attempts = {}, sold = {}, messages = {}, requested = {} }
-    local settings = { enabled = false, sellGrey = options.enabled ~= false }
+    local h = { now = 0, money = 1000, timers = {}, items = {}, equipped = {}, attempts = {}, sold = {}, messages = {}, requested = {} }
+    local settings = { enabled = false, sellGrey = options.enabled ~= false, sellWorseGear = options.gear == true }
     local ns = { Automation = { GetSettings = function() return settings end } }
     h.settings, h.options = settings, options
     function h.item(bagID, slot, changes)
@@ -22,9 +22,23 @@ local function fixture(options)
             itemID = 1000 + bagID * 10 + slot, stackCount = 3, quality = 0,
             hyperlink = "item:" .. (1000 + bagID * 10 + slot), isLocked = false,
             hasNoValue = false, isQuestItem = false, price = 12, name = "Grey item", inSet = false,
+            itemLevel = 10, equipLoc = "", classID = 15, subClassID = 0,
         }
         for key, value in pairs(changes or {}) do item[key] = value end
         h.items[bagID .. ":" .. slot] = item
+        return item
+    end
+    function h.gear(slot, changes)
+        local values = { quality = 2, stackCount = 1, classID = 4, subClassID = 1,
+            equipLoc = "INVTYPE_CHEST", isBound = true, cannotDisenchant = true }
+        for key, value in pairs(changes or {}) do values[key] = value end
+        return h.item(0, slot, values)
+    end
+    function h.equip(slot, changes)
+        local item = { itemID = 2000 + slot, hyperlink = "item:" .. (2000 + slot) .. ":equipped",
+            name = "Equipped item", itemLevel = 20, classID = 4, subClassID = 1, equipLoc = "INVTYPE_CHEST" }
+        for key, value in pairs(changes or {}) do item[key] = value end
+        h.equipped[slot] = item
         return item
     end
     h.item(0, 1)
@@ -34,6 +48,13 @@ local function fixture(options)
     GetCursorInfo = function() return options.cursor and "item" end
     GetTime = function() return h.now end
     GetMoney = function() return h.money end
+    GetInventoryItemLink = function(unit, slot)
+        assert(unit == "player", "Equipment comparison uses the current character")
+        return h.equipped[slot] and h.equipped[slot].hyperlink
+    end
+    ITEM_DISENCHANT_NOT_DISENCHANTABLE = "Kann nicht entzaubert werden"
+    ITEM_DISENCHANT_ANY_SKILL = "Entzauberbar"
+    ITEM_DISENCHANT_MIN_SKILL = "Entzaubern erfordert %s (%d)"
     NUM_TOTAL_EQUIPPED_BAG_SLOTS, NUM_BAG_SLOTS = 5, 4
     issecretvalue = function(value) return type(value) == "table" and value.secret == true end
     issecrettable = function(value) return value.secret == true end
@@ -61,15 +82,30 @@ local function fixture(options)
         for _, item in pairs(h.items) do
             if item.hyperlink == link then return item end
         end
+        for _, item in pairs(h.equipped) do
+            if item.hyperlink == link then return item end
+        end
     end
     C_Item = {
         GetItemInfo = function(link)
             local item = byLink(link)
             if not item or item.pending then return nil end
-            return item.name, item.hyperlink, item.quality, 1, 0, "Junk", "Junk", 20, "", 1, item.price
+            return item.name, item.hyperlink, item.quality, item.itemLevel, 0, "Class", "Subclass", 20,
+                item.equipLoc, 1, item.price, item.classID, item.subClassID
+        end,
+        GetDetailedItemLevelInfo = function(link)
+            local item = byLink(link)
+            if item and item.levelUnavailable then return nil end
+            return item and not item.pending and (item.actualLevel or item.itemLevel) or nil
         end,
         RequestLoadItemDataByID = function(itemID) h.requested[itemID] = (h.requested[itemID] or 0) + 1 end,
     }
+    C_TooltipInfo = { GetBagItem = function(bagID, slot)
+        local item = h.items[bagID .. ":" .. slot]
+        if not item or item.tooltipPending then return nil end
+        return { lines = item.lines or { { leftText = item.name },
+            { leftText = item.cannotDisenchant and ITEM_DISENCHANT_NOT_DISENCHANTABLE or nil } } }
+    end }
     C_Container = {
         GetContainerNumSlots = function(bagID)
             assert(bagID >= 0 and bagID <= 5, "Only equipped bags and backpack are inspected")
@@ -101,6 +137,8 @@ local function fixture(options)
             end)
         end,
     }
+    assert(loadfile("Postfix/Inventory.lua"))("Postfix", ns)
+    assert(loadfile("Postfix/Equipment.lua"))("Postfix", ns)
     assert(loadfile("Postfix/AutoSell.lua"))("Postfix", ns)
     h.A = ns.AutoSell
     function h.open() h.A.OnEvent("MERCHANT_SHOW") end
@@ -122,7 +160,7 @@ h.advance(3)
 check(#h.sold == 2 and #h.attempts == 2, "Only unlocked, sellable, nonquest grey stacks are sold")
 check(h.attempts[1] == "0:1" and h.attempts[2] == "5:1", "Reagent bag is included in sequential sales")
 check(not h.A.IsRunning(), "Vendor queue ends after its original snapshot")
-check(h.messages[1]:find("5 graue Gegenstände verkauft", 1, true), "Summary counts confirmed sold items")
+check(h.messages[1]:find("5 Gegenstände verkauft", 1, true), "Summary counts confirmed sold items")
 h.open()
 h.advance(3)
 check(#h.sold == 2, "Duplicate merchant-show event cannot rerun a finished visit")
@@ -154,7 +192,7 @@ h.item(0, 2)
 h.open()
 h.advance(20)
 check(#h.attempts == 1 and not h.A.IsRunning(), "Unconfirmed sale times out without retrying or selling another item")
-check(h.messages[1]:find("0 graue Gegenstände verkauft", 1, true), "An unconfirmed attempt is not counted as a sale")
+check(h.messages[1]:find("0 Gegenstände verkauft", 1, true), "An unconfirmed attempt is not counted as a sale")
 
 h = fixture()
 h.item(0, 2)
@@ -232,5 +270,137 @@ h.item(0, 1)
 h.open()
 h.advance(2)
 check(#h.sold == 2, "A later merchant visit scans the current bags afresh")
+
+h = fixture({ enabled = false, gear = true })
+h.items = {}
+h.gear(1)
+h.equip(5)
+h.open()
+h.advance(3)
+check(#h.sold == 1 and h.attempts[1] == "0:1", "Opt-in sells lower-level, non-disenchantable bound equipment independently of grey sales")
+
+for _, example in ipairs({
+    { "INVTYPE_HEAD", { 1 } }, { "INVTYPE_NECK", { 2 } }, { "INVTYPE_SHOULDER", { 3 } },
+    { "INVTYPE_CHEST", { 5 } }, { "INVTYPE_ROBE", { 5 }, "INVTYPE_CHEST" },
+    { "INVTYPE_WAIST", { 6 } }, { "INVTYPE_LEGS", { 7 } }, { "INVTYPE_FEET", { 8 } },
+    { "INVTYPE_WRIST", { 9 } }, { "INVTYPE_HAND", { 10 } }, { "INVTYPE_CLOAK", { 15 } },
+    { "INVTYPE_FINGER", { 11, 12 } }, { "INVTYPE_TRINKET", { 13, 14 } },
+}) do
+    h = fixture({ enabled = false, gear = true })
+    h.items = {}
+    h.gear(1, { equipLoc = example[1] })
+    for _, slot in ipairs(example[2]) do h.equip(slot, { equipLoc = example[3] or example[1] }) end
+    h.open()
+    h.advance(3)
+    check(#h.sold == 1, "Compare lower-level wearable equipment with its native slots: " .. example[1])
+end
+
+for label, changes in pairs({
+    equal = { itemLevel = 20 }, upgrade = { itemLevel = 30 }, set = { inSet = true },
+    disenchantable = { cannotDisenchant = false, lines = { { leftText = "Entzauberbar" } } },
+    skillRequired = { cannotDisenchant = false, lines = { { leftText = "Entzaubern erfordert Verzauberungskunst (300)" } } },
+    unknownDisenchantability = { cannotDisenchant = false },
+    locked = { isLocked = true }, quest = { isQuestItem = true }, worthless = { price = 0 },
+    bag = { equipLoc = "INVTYPE_BAG" }, shirt = { equipLoc = "INVTYPE_BODY" },
+    material = { classID = 7 }, weapon = { classID = 2, equipLoc = "INVTYPE_WEAPON" },
+    instanceUpgrade = { actualLevel = 25 }, unknownLevel = { levelUnavailable = true },
+    secretLevel = { actualLevel = { secret = true } }, secretClass = { classID = { secret = true } },
+    secretSlot = { equipLoc = { secret = true } }, unknownSet = { inSet = { secret = true } },
+}) do
+    h = fixture({ enabled = false, gear = true })
+    h.items = {}
+    h.gear(1, changes)
+    h.equip(5)
+    h.open()
+    h.advance(10)
+    check(#h.attempts == 0 and not h.A.IsRunning(), "Keep protected or unverified wearable equipment: " .. label)
+end
+
+for label, change in pairs({
+    empty = function() h.equipped[5] = nil end,
+    instanceDowngrade = function() h.equipped[5].actualLevel = 5 end,
+    unknownLevel = function() h.equipped[5].levelUnavailable = true end,
+    secretLink = function() h.equipped[5].hyperlink = { secret = true } end,
+    missingLinkAPI = function() GetInventoryItemLink = nil end,
+    failedLinkAPI = function() GetInventoryItemLink = function() error("Unavailable") end end,
+    missingLevelAPI = function() C_Item.GetDetailedItemLevelInfo = nil end,
+    failedLevelAPI = function() C_Item.GetDetailedItemLevelInfo = function() error("Unavailable") end end,
+    missingSetAPI = function() C_Container.GetContainerItemEquipmentSetInfo = nil end,
+    failedSetAPI = function() C_Container.GetContainerItemEquipmentSetInfo = function() error("Unavailable") end end,
+    missingTooltipAPI = function() C_TooltipInfo = nil end,
+    missingTooltip = function() h.items["0:1"].tooltipPending = true end,
+    secretTooltip = function() h.items["0:1"].lines = { { leftText = { secret = true } } } end,
+    greyOnly = function() h.settings.sellGrey, h.settings.sellWorseGear = true, false end,
+}) do
+    h = fixture({ enabled = false, gear = true })
+    h.items = {}
+    h.gear(1)
+    h.equip(5)
+    change()
+    h.open()
+    h.advance(10)
+    check(#h.attempts == 0 and not h.A.IsRunning(), "No equipment sale without confirmed evidence: " .. label)
+end
+
+for _, equipLoc in ipairs({ "INVTYPE_FINGER", "INVTYPE_TRINKET" }) do
+    for _, secondLevel in ipairs({ 0, 5, 10 }) do
+        h = fixture({ enabled = false, gear = true })
+        h.items = {}
+        h.gear(1, { equipLoc = equipLoc })
+        local first = equipLoc == "INVTYPE_FINGER" and 11 or 13
+        h.equip(first, { equipLoc = equipLoc })
+        if secondLevel > 0 then h.equip(first + 1, { equipLoc = equipLoc, itemLevel = secondLevel }) end
+        h.open()
+        h.advance(3)
+        check(#h.attempts == 0, "Both paired slots must be occupied and strictly better: " .. equipLoc .. " / " .. secondLevel)
+    end
+end
+
+for label, change in pairs({
+    savedSet = function() h.items["0:2"].inSet = true end,
+    disenchantable = function() h.items["0:2"].cannotDisenchant = false end,
+    equippedDowngrade = function() h.equipped[5].itemLevel = 5 end,
+    disabled = function() h.settings.sellWorseGear = false end,
+}) do
+    h = fixture({ enabled = false, gear = true })
+    h.items = {}
+    h.gear(1)
+    h.gear(2)
+    h.equip(5)
+    h.open()
+    h.advance(0.2)
+    change()
+    h.advance(3)
+    check(#h.attempts == 1 and not h.A.IsRunning(), "Revalidate equipment protection before every sale: " .. label)
+end
+
+h = fixture({ enabled = false, gear = true })
+h.items = {}
+h.gear(1, { pending = true })
+h.equip(5)
+h.open()
+h.advance(0.3)
+check(#h.attempts == 0 and h.requested[1001] == 1, "Uncached equipment metadata is loaded before comparison")
+h.items["0:1"].pending = false
+h.advance(3)
+check(#h.sold == 1, "Loaded equipment metadata completes the original merchant visit")
+
+h = fixture({ enabled = false, gear = true })
+h.items = {}
+h.gear(1, { tooltipPending = true })
+h.equip(5)
+h.open()
+h.advance(0.3)
+check(#h.attempts == 0, "Wait for native disenchant evidence before selling equipment")
+h.items["0:1"].tooltipPending = false
+h.advance(3)
+check(#h.sold == 1, "Loaded native tooltip allows a verified equipment sale")
+
+h = fixture({ gear = true })
+h.gear(2)
+h.equip(5)
+h.open()
+h.advance(3)
+check(#h.sold == 2 and h.messages[1]:find("4 Gegenstände verkauft", 1, true), "Grey stacks and worse equipment share one confirmed sale summary")
 
 print("Auto-sell: " .. assertions .. " assertions passed")
