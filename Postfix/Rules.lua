@@ -12,6 +12,7 @@ local labels = {
     cooking = "Kochzutaten", firstaid = "Erste Hilfe", engineering = "Ingenieursmaterial",
     jewelcrafting = "Juweliersmaterial", inscription = "Inschriftenmaterial", disenchant = "Entzaubern",
 }
+R.GroupLabels = labels
 
 -- Original unprocessed cloth IDs; bolts are not First Aid materials.
 local firstAidCloth = { [2589] = true, [2592] = true, [4306] = true, [4338] = true, [14047] = true }
@@ -26,7 +27,11 @@ local function result(id, reason, selected)
     return { id = id, label = labels[id], reason = reason, defaultSelected = selected ~= false }
 end
 
-local function family(contact, ids, id, description)
+local function family(contact, ids, id, description, rule)
+    if rule then
+        if rule.groups and rule.groups[id] then return result(id, "Automationsregel: " .. description .. ".") end
+        return nil
+    end
     for _, skillLineID in ipairs(ids) do
         local skill = profession(contact, skillLineID)
         if skill then
@@ -45,8 +50,11 @@ local gearSlots = {
     INVTYPE_HOLDABLE = true, INVTYPE_RANGEDRIGHT = true,
 }
 
-function R.Classify(contact, item)
+function R.Classify(contact, item, rule)
     if type(contact) ~= "table" or type(item) ~= "table" or type(item.itemID) ~= "number" then return nil end
+    if rule and rule.items and rule.items[item.itemID] then
+        return { id = "explicit", label = "Einzelne Items", reason = "Explizit in der Automationsregel ausgewählt.", defaultSelected = false }
+    end
     local gear = item.classID == 2 or item.classID == 4
     local matches = ns.Model.MatchItem(contact, item.itemID)
 
@@ -55,26 +63,26 @@ function R.Classify(contact, item)
     if item.classID == 7 then
         local subclass = item.subClassID
         if subclass == 5 or firstAidCloth[item.itemID] then
-            classified = family(contact, { 197 }, "cloth", "Stoffmaterial")
+            classified = family(contact, { 197 }, "cloth", "Stoffmaterial", rule)
             if not classified and firstAidCloth[item.itemID] then
-                classified = family(contact, { 129 }, "firstaid", "Unverarbeiteter Stoff")
+                classified = family(contact, { 129 }, "firstaid", "Unverarbeiteter Stoff", rule)
             end
         elseif subclass == 6 then
-            classified = family(contact, { 165 }, "leather", "Leder oder Balg")
+            classified = family(contact, { 165 }, "leather", "Leder oder Balg", rule)
         elseif subclass == 9 then
-            classified = family(contact, { 171, 773 }, "herbs", "Kraut")
+            classified = family(contact, { 171, 773 }, "herbs", "Kraut", rule)
         elseif subclass == 7 then
-            classified = family(contact, { 186, 164, 202, 755 }, "ore", "Metall oder Stein")
+            classified = family(contact, { 186, 164, 202, 755 }, "ore", "Metall oder Stein", rule)
         elseif subclass == 12 then
-            classified = family(contact, { 333 }, "enchanting", "Verzauberungsmaterial")
+            classified = family(contact, { 333 }, "enchanting", "Verzauberungsmaterial", rule)
         elseif subclass == 8 then
-            classified = family(contact, { 185 }, "cooking", "Kochzutat")
+            classified = family(contact, { 185 }, "cooking", "Kochzutat", rule)
         elseif subclass == 1 then
-            classified = family(contact, { 202 }, "engineering", "Bauteil")
+            classified = family(contact, { 202 }, "engineering", "Bauteil", rule)
         elseif subclass == 4 then
-            classified = family(contact, { 755 }, "jewelcrafting", "Juweliersmaterial")
+            classified = family(contact, { 755 }, "jewelcrafting", "Juweliersmaterial", rule)
         elseif subclass == 16 then
-            classified = family(contact, { 773 }, "inscription", "Inschriftenmaterial")
+            classified = family(contact, { 773 }, "inscription", "Inschriftenmaterial", rule)
         end
     end
     if classified then
@@ -84,9 +92,11 @@ function R.Classify(contact, item)
         end
         return classified
     end
-    if #matches > 0 then
+    if #matches > 0 and (not rule or (not gear and rule.groups and rule.groups.recipes)) then
         return result("recipes", "Zutat für ein eingelesenes, gelerntes Rezept: " .. table.concat(matches, ", ") .. ".", not gear)
     end
+
+    if rule then return nil end
 
     if gear and item.canDisenchant == true and gearSlots[item.equipLoc]
         and type(item.quality) == "number" and item.quality >= 2 and item.quality <= 4

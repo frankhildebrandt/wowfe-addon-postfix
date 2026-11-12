@@ -153,4 +153,16 @@ NUM_TOTAL_EQUIPPED_BAG_SLOTS = nil
 Enum = { BagIndex = { ReagentBag = 5 } }
 check(I.Scan(target).totalStacks == 3, "Reagent bag fallback constant works")
 check(I.Scan(nil).totalStacks == 0, "No recipient produces empty snapshot")
+local manualTarget = { professions = {}, recipes = {} }
+local rule = { groups = {}, items = { [2589] = true } }
+record = I.ReadSlot(manualTarget, 0, 1, rule)
+check(record and record.groupID == "explicit", "Explicit item rules find items without recipient profession data")
+check(I.ReadSlot(manualTarget, 0, 1) == nil, "Rule-specific eligibility does not leak into normal suggestions")
+check(I.Scan(manualTarget, rule).totalStacks == 1, "Rule scan includes explicit items outside the normal group order")
+original1.isBound = true
+check(I.ReadSlot(manualTarget, 0, 1, rule) == nil, "Explicit automation rules cannot bypass soulbound checks")
+original1.isBound = false
+rule.items = { [1001] = true }
+sets["0:6"] = true
+check(I.ReadSlot(manualTarget, 0, 6, rule) == nil, "Explicit gear rule cannot bypass equipment-set exclusions")
 print("Inventory: " .. tests .. " assertions passed")

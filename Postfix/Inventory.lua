@@ -91,7 +91,7 @@ local function request(itemID, requested)
     end
 end
 
-local function readSlot(contact, bagID, slot, requested)
+local function readSlot(contact, bagID, slot, requested, rule)
     if not contact or not C_Container or not C_Item or not ns.Rules
         or type(C_Container.GetContainerItemInfo) ~= "function" or type(C_Item.GetItemInfo) ~= "function" then return nil, false end
     if type(InCombatLockdown) == "function" and InCombatLockdown() then return nil, false end
@@ -144,7 +144,7 @@ local function readSlot(contact, bagID, slot, requested)
         subClassID = subClassID, equipLoc = equipLoc, bindType = bindType, expacID = expacID,
         canDisenchant = tooltip.disenchantSkill ~= nil, disenchantSkill = tooltip.disenchantSkill,
     }
-    local classification = ns.Rules.Classify(contact, item)
+    local classification = ns.Rules.Classify(contact, item, rule)
     if not classification then return nil, false end
     local guid
     if ItemLocation and type(ItemLocation.CreateFromBagAndSlot) == "function" and type(C_Item.GetItemGUID) == "function" then
@@ -159,11 +159,11 @@ local function readSlot(contact, bagID, slot, requested)
     }, false
 end
 
-function I.ReadSlot(contact, bagID, slot)
-    return readSlot(contact, bagID, slot, {})
+function I.ReadSlot(contact, bagID, slot, rule)
+    return readSlot(contact, bagID, slot, {}, rule)
 end
 
-function I.Scan(contact)
+function I.Scan(contact, rule)
     local snapshot = { groups = {}, totalStacks = 0, totalItems = 0, pending = false }
     if not contact or not C_Container or not ns.Rules then return snapshot end
     local grouped, requested = {}, {}
@@ -171,7 +171,7 @@ function I.Scan(contact)
         local slots = call(C_Container.GetContainerNumSlots, bagID)
         if type(slots) == "number" then
             for slot = 1, slots do
-                local item, pending = readSlot(contact, bagID, slot, requested)
+                local item, pending = readSlot(contact, bagID, slot, requested, rule)
                 snapshot.pending = snapshot.pending or pending
                 if item then
                     local group = grouped[item.groupID]
@@ -189,5 +189,6 @@ function I.Scan(contact)
     for _, id in ipairs(ns.Rules.GroupOrder) do
         if grouped[id] then snapshot.groups[#snapshot.groups + 1] = grouped[id] end
     end
+    if grouped.explicit then snapshot.groups[#snapshot.groups + 1] = grouped.explicit end
     return snapshot
 end
