@@ -242,7 +242,7 @@ local savedCallback = frames.PostfixAutomationSave.scripts.OnClick
 local pickerCallback = recipient.scripts.OnTextChanged
 local dragCallback = items.scripts.OnReceiveDrag
 local savedRecipient, savedItems = recipient:GetText(), items:GetText()
-local writesBeforeAttach, controlsBeforeAttach = settingsWrites, frameCount
+local writesBeforeAttach, controlsBeforeAttach, rulesBeforeAttach = settingsWrites, frameCount, #settings.rules
 local nativeCanvas = NewFrame("PostfixNativeSettingsCanvas", UIParent)
 local nativeContent = NewFrame("PostfixNativeSettingsScrollContent", nativeCanvas)
 nativeContent:SetFrameStrata("HIGH")
@@ -269,7 +269,7 @@ check(recipient:GetText() == savedRecipient and items:GetText() == savedItems
     "embedding preserves unfinished recipient, item, group, and rule-enabled draft values")
 check(frames.PostfixAutomationSave.scripts.OnClick == savedCallback and recipient.scripts.OnTextChanged == pickerCallback
     and items.scripts.OnReceiveDrag == dragCallback, "embedded editor retains the original save, picker, and item-drop callbacks")
-check(settingsWrites == writesBeforeAttach and #settings.rules == 1, "opening native settings never changes persisted settings or saves a draft")
+check(settingsWrites == writesBeforeAttach and #settings.rules == rulesBeforeAttach, "opening native settings never changes persisted settings or saves a draft")
 local controlsAfterAttach = frameCount
 panel:SetScale(0.7)
 check(UI.Attach(nativeContent) == panel and frameCount == controlsAfterAttach and panel.scale == 1,
@@ -294,8 +294,9 @@ cleared = false
 items:Fire("OnReceiveDrag")
 check(items:GetText() == "765, 2592, 2589" and cleared, "embedded item-drop control still accepts dragged item IDs")
 frames.PostfixAutomationSave:Fire("OnClick")
-check(#settings.rules == 2 and settings.rules[2].recipientKey == alva.key and settings.rules[2].items[2589]
-    and not settings.rules[2].enabled, "embedded save persists the complete edited rule through the original callback")
+local embeddedRule = settings.rules[#settings.rules]
+check(#settings.rules == rulesBeforeAttach + 1 and embeddedRule.recipientKey == alva.key and embeddedRule.items[2589]
+    and not embeddedRule.enabled, "embedded save persists the complete edited rule through the original callback")
 items:SetText("9999")
 local nativeOpens = 0
 ns.SettingsUI = { Open = function() nativeOpens = nativeOpens + 1; return true end }
