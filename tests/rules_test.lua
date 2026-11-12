@@ -78,4 +78,14 @@ check(R.Classify(contact(197), gear) == nil, "Nonenchanter never receives disenc
 target.recipes[197].reagents[1001] = true
 check(R.Classify(target, gear).defaultSelected == false, "Equipment used by a known recipe is still never preselected")
 check(R.Classify(nil, material(5)) == nil and R.Classify(target, nil) == nil, "Missing target or item handled")
+local rule = { groups = { herbs = true }, items = {} }
+check(R.Classify(contact(197), material(9), rule).id == "herbs", "Explicit group rule works without recipient profession")
+check(R.Classify(contact(197), material(5), rule) == nil, "Automation only includes selected groups")
+rule.groups = { recipes = true }
+check(R.Classify(target, material(5), rule).id == "recipes", "Known recipe rule matches even an item in a different material family")
+check(R.Classify(target, gear, rule) == nil, "Bulk recipe rules never automatically include equipment")
+rule.groups, rule.items = {}, { [1001] = true }
+check(R.Classify(contact(197), gear, rule).id == "explicit", "Specific item ID can explicitly opt equipment into automation")
+rule.groups, rule.items = { disenchant = true }, {}
+check(R.Classify(enchanting, gear, rule) == nil, "Disenchant equipment cannot enter automation through bulk selection")
 print("Rules: " .. tests .. " assertions passed")

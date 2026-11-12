@@ -305,9 +305,12 @@ SlashCmdList.POSTFIX = function(input)
         local version, build, _, interface = GetBuildInfo()
         say(own .. " Charaktere, " .. scanned .. " Berufsaufzeichnungen. Client " .. version .. " (" .. build .. "), Interface " .. interface .. ".")
         say("Aktuell: " .. ns.Model.DisplayText(ns.current.name .. " · " .. ns.Model.DescribeProfessions(ns.current)))
+    elseif command == "automation" or command == "automationen" or command == "config" then
+        if ns.AutomationUI then ns.AutomationUI.Toggle() end
     else
         say("Am Briefkasten im Reiter „Post senden“ den Pfeil neben „An“ öffnen; nach Name oder Beruf suchen.")
         say("Jeden Twink einmal einloggen und die Berufsfenster öffnen. /postfix scan liest erneut ein; /postfix status zeigt gespeicherte Daten.")
+        say("/postfix automation öffnet Versandregeln und den automatischen Verkauf grauer Items.")
     end
 end
 
@@ -390,6 +393,8 @@ events:SetScript("OnEvent", function(_, event, arg1, ...)
             if ns.SuggestionsUI then ns.SuggestionsUI.Refresh() end
         end)
     end
+    if ns.Automation then ns.Automation.OnEvent(event) end
+    if ns.AutoSell then ns.AutoSell.OnEvent(event, arg1, ...) end
 end)
 
 for _, event in ipairs({
@@ -403,6 +408,7 @@ for _, event in ipairs({
     "BAG_UPDATE_DELAYED", "ITEM_LOCK_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
     "MAIL_SEND_INFO_UPDATE", "MAIL_SEND_SUCCESS", "MAIL_FAILED", "MAIL_LOCK_SEND_ITEMS", "MAIL_UNLOCK_SEND_ITEMS",
     "SEND_MAIL_MONEY_CHANGED", "SEND_MAIL_COD_CHANGED", "UI_ERROR_MESSAGE", "GET_ITEM_INFO_RECEIVED",
+    "MERCHANT_SHOW", "MERCHANT_CLOSED", "MERCHANT_CONFIRM_TRADE_TIMER_REMOVAL",
 }) do
     -- Forever can drop events between builds; do not abort addon loading for one.
     pcall(events.RegisterEvent, events, event)

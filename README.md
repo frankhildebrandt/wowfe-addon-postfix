@@ -1,12 +1,12 @@
 # Postfix für WoW Forever
 
-Postfix ergänzt das normale Postfenster um eine durchsuchbare Empfängerliste, eine nach Themen geordnete Versandtasche und einen automatischen Stapelversand. Passende Gegenstände werden außerdem in den Blizzard-Taschen markiert.
+Postfix ergänzt das normale Postfenster um eine durchsuchbare Empfängerliste, eine nach Themen geordnete Versandtasche, automatischen Stapelversand und konfigurierbare Automationen für Post und Händlerverkauf. Passende Gegenstände werden außerdem in den Blizzard-Taschen markiert.
 
 Zielclient: **WoW Forever 1.60.1, Interface `16001`, moderne API**. Keine zusätzlichen Add-ons oder Bibliotheken erforderlich.
 
 ## Installation
 
-1. Das Paket `dist/Postfix-0.2.0.zip` entpacken oder den Ordner `Postfix` aus diesem Projekt kopieren.
+1. Das Paket `dist/Postfix-0.3.0.zip` entpacken oder den Ordner `Postfix` aus diesem Projekt kopieren.
 2. Den Ordner im Add-on-Verzeichnis der Forever-Installation ablegen:
 
    ```text
@@ -35,22 +35,37 @@ Forever-Charaktere werden mit **Vor- und Nachnamen** gespeichert und genauso in 
 
 Freunde und Gildenmitglieder bleiben zwischen Sitzungen gespeichert. Die Gildenliste enthält auch Offline-Mitglieder und wird mit der aktuellen Mitgliedschaft abgeglichen. Bei Battle.net-Freunden merkt sich Postfix bereits gesehene Forever-Charaktere; offline kann der Client bisher unbekannte Charaktere nicht liefern. BattleTags und reale Namen werden nicht gespeichert.
 
+## Automationen einrichten
+
+Mit `/postfix automation` oder **Automationen** in der Versandtasche das Einstellungsfenster öffnen. Die Einstellungen gelten jeweils für den aktuell eingeloggten **Absender** und bleiben nach Ausloggen oder `/reload` erhalten. Automatischer Versand und Händlerverkauf sind zunächst ausgeschaltet und lassen sich unabhängig voneinander aktivieren.
+
+1. **Neue Regel** wählen und einen Empfänger aus eigenen Charakteren, Freunden oder Gilde auswählen. Die Suche berücksichtigt Namen und gespeicherte Berufe.
+2. Eine oder mehrere **ganze Gruppen** auswählen, etwa Stoffe, Kräuter oder Erze. Diese ausdrücklich konfigurierten Materialgruppen benötigen keinen gespeicherten Beruf des Empfängers. **Bekannte Rezepte** verwendet dessen tatsächlich eingelesene Rezeptzutaten.
+3. Alternativ oder zusätzlich unter **Einzelne Items** Item-IDs durch Komma oder Leerzeichen getrennt eintragen, einen Item-Link einfügen oder ein Item aus der Tasche auf das Eingabefeld ziehen. Diese Auswahl gilt für alle vorhandenen Stapel derselben Item-ID und benötigt keine Berufskenntnisse. Auch Ausrüstung lässt sich so ausdrücklich auswählen; eine automatische Gruppe „Entzaubern“ gibt es nicht.
+4. **Regel speichern** wählen und **Beim Öffnen des Briefkastens automatisch senden** aktivieren. Vorhandene Regeln links auswählen, bearbeiten, einzeln deaktivieren oder löschen.
+
+Beim nächsten Öffnen des Briefkastens wechselt Postfix bei passenden Items selbst zu **Post senden** und arbeitet die aktiven Regeln in ihrer angezeigten Reihenfolge ab. Bei Überschneidungen gewinnt die erste passende Regel; derselbe Stapel wird nur einmal eingeplant. Ein Empfängerwechsel erfolgt erst nach bestätigtem Abschluss des vorherigen Versands. **Abbrechen** in der Versandtasche oder **Versand stoppen** in den Einstellungen beendet die restliche Automation.
+
+Ein vorhandener Briefentwurf, Geld/Nachnahme oder ein belegter Mauszeiger verhindert den automatischen Start. Gebundene Items, Questgegenstände und Teile gespeicherter Ausrüstungssets bleiben ausgeschlossen. Schließen des Briefkastens, Kampf, Änderungen an Regeln oder Empfänger sowie Versandfehler stoppen den Ablauf. Ein bereits an den Server übergebener Brief kann noch zugestellt werden; ein unbestätigter Versand wird nicht automatisch wiederholt. Pro Briefkastenbesuch läuft die Automation einmal; neu erhaltene Items werden beim nächsten Öffnen berücksichtigt. Normales Porto wird vom Absender bezahlt.
+
+Für den Händlerverkauf **Graue Gegenstände beim Händler automatisch verkaufen** aktivieren. Beim Öffnen eines Händlers verkauft Postfix graue Items mit Verkaufswert aus den getragenen Taschen, einschließlich Reagenzientasche. Questgegenstände, gesperrte Items und Teile gespeicherter Ausrüstungssets werden übersprungen. Im Kampf, bei belegtem Mauszeiger, im Rückkaufreiter oder Reparaturmodus wird nicht verkauft. Nach dem Verkauf erscheint eine Zusammenfassung im Chat.
+
 ## Gegenstandszuordnung
 
 Die Versandtasche berücksichtigt sowohl Berufsgruppen als auch Zutaten **eingelesener, gelernter und nicht deaktivierter Rezepte**. So erscheinen Stoffe für einen Schneider oder Kräuter für einen Alchemisten auch, wenn dessen Berufsfenster noch nicht eingelesen wurde. Bekannte Rezepte ergänzen die Begründung im Tooltip. Ein physischer Stapel erscheint genau einmal.
 
 - Berufsgruppen bedeuten „für diesen Beruf grundsätzlich interessant“. Bei dieser Zuordnung werden konkrete Rezeptkenntnisse, benötigte Fertigkeit und Werkbänke nicht vorausgesetzt. Genaue Rezeptzutaten werden über Item-IDs erkannt, einschließlich unterstützter Qualitätsvarianten.
 - **Entzaubern** erscheint nur, wenn der native Gegenstandshinweis die Entzauberbarkeit und eine erforderliche Fertigkeit bestätigt und der Empfänger die passende gespeicherte Verzauberkunst-Fertigkeit hat. Ungeklärte Gegenstände werden ausgelassen; alte Stufenformeln werden nicht geraten. Dafür können je nach Client fehlende Tooltip-Daten oder nicht angezeigte Entzauberhinweise die Auswahl einschränken.
-- Freunde und Gildenmitglieder liefern keine vollständigen Rezeptkenntnisse. Ohne gespeicherte Daten erscheint ein entsprechender Hinweis; es werden keine Berufe oder Rezeptkenntnisse geraten.
+- Freunde und Gildenmitglieder liefern keine vollständigen Rezeptkenntnisse. Ohne gespeicherte Daten erscheint ein entsprechender Hinweis; manuelle Vorschläge raten keine Berufe oder Rezeptkenntnisse. Explizite Automationsregeln für Materialgruppen und Item-IDs funktionieren auch ohne diese Daten.
 - Nach dem Lernen neuer Rezepte oder einem Berufswechsel den betroffenen Twink erneut einloggen und die Berufsfenster öffnen. Verlernte Berufe werden beim Aktualisieren entfernt.
 - Ein unvollständig geladenes oder gefiltertes Berufsfenster löscht keine vorhandenen Rezeptdaten. Für eine vollständige neue Aufnahme Berufsfilter und Suchtext im Berufsfenster zurücksetzen.
 - Gebundene, Quest-, beschworene und gesperrte Gegenstände sowie Gegenstände in gespeicherten Ausrüstungssets werden ausgelassen. Kontogebundene Gegenstände werden ebenfalls ausgeschlossen.
 - Mahlen und Sondieren werden derzeit nicht gesondert auf Eignung geprüft; Kräuter und Erze können über ihre Berufsgruppe erscheinen.
 - Die Markierung unterstützt die normalen Blizzard-Taschen, einschließlich kombinierter Taschen. Eigene Taschenoberflächen wie Bagnon oder BetterBags benötigen eine zusätzliche Integration.
 
-## Automatischer Versand
+## Manueller Stapelversand
 
-Der Start erfolgt ausschließlich durch einen Klick auf **Auto senden**. Der Empfänger, die ausgewählten Stapel, deren Varianten und Mengen werden vor dem Anhängen erneut geprüft. Postfix wartet nach jedem Brief auf Blizzards Sendebestätigung, bevor es den nächsten Brief vorbereitet. Ein vorhandener Betreff und Nachrichtentext werden verwendet; sonst wird ein Postfix-Betreff erzeugt.
+Der manuelle Stapelversand startet durch einen Klick auf **Auto senden**. Aktivierte Versandregeln können ihn außerdem beim Öffnen des Briefkastens auslösen. Der Empfänger, die ausgewählten Stapel, deren Varianten und Mengen werden vor dem Anhängen erneut geprüft. Postfix wartet nach jedem Brief auf Blizzards Sendebestätigung, bevor es den nächsten Brief vorbereitet. Ein vorhandener Betreff und Nachrichtentext werden verwendet; sonst wird ein Postfix-Betreff erzeugt.
 
 - Der Brief muss vorher frei von Anhängen, Geld und Nachnahme sein. Auch ein Gegenstand am Mauszeiger oder ein noch beschäftigter Postdienst verhindert den Start.
 - Es wird das normale Porto bezahlt. Postfix verschickt kein Gold und verwendet keine Nachnahme.
@@ -65,6 +80,7 @@ Der Start erfolgt ausschließlich durch einen Klick auf **Auto senden**. Der Emp
 | `/postfix` | Kurze Bedienhilfe |
 | `/postfix scan` | Aktuell geöffneten eigenen Beruf erneut einlesen |
 | `/postfix status` | Anzahl gespeicherter Charaktere und Berufe sowie Client-Version anzeigen |
+| `/postfix automation` | Versandregeln und automatischen Verkauf grauer Items konfigurieren |
 
 Die kontoweite SavedVariable heißt `PostfixDB`. WoW schreibt sie beim normalen Ausloggen oder bei `/reload` in `WTF/Account/<Account>/SavedVariables/Postfix.lua`. Daten werden lokal gespeichert. Zum vollständigen Zurücksetzen das Spiel schließen und diese Datei sowie gegebenenfalls `Postfix.lua.bak` entfernen.
 
@@ -77,8 +93,10 @@ python3 tools/package.py
 
 Die Tests benötigen Lua 5.1, LuaJIT oder optional Python mit `lupa==2.6`. Das installierte Add-on benötigt ausschließlich den WoW-Client. Das Paket enthält nur die Laufzeitdateien und diese Anleitung.
 
-Die automatisierten Tests prüfen Datenhaltung, Empfängersuche, UI-Ereignisse, Berufsaufnahme, Material- und Entzauberregeln sowie Taschenmarkierungen und Versandwarteschlange mit nachgebildeten WoW-Schnittstellen. Dabei werden unter anderem der Versand von mehr als zwölf Stapeln, verzögerte Rückmeldungen, Abbrüche und native Empfänger-Resets geprüft. Der Versand wurde in der Entwicklungsumgebung ausschließlich simuliert; es wurden keine echten Briefe abgeschickt.
+Die automatisierten Tests prüfen Datenhaltung, Empfängersuche, UI-Ereignisse, Berufsaufnahme, Material- und Entzauberregeln, Taschenmarkierungen, Versandwarteschlange, Automationsregeln und Händlerverkauf mit nachgebildeten WoW-Schnittstellen. Dabei werden unter anderem der Versand von mehr als zwölf Stapeln, verzögerte Rückmeldungen, Abbrüche und native Empfänger-Resets geprüft. Versand und Verkauf wurden in der Entwicklungsumgebung ausschließlich simuliert; es wurden keine echten Briefe abgeschickt oder Gegenstände verkauft.
 
 Für den Spieltest: zwei Twinks mit unterschiedlichen Berufen erfassen, einen Twink am Briefkasten auswählen, passende und unpassende Zutaten vergleichen, den Empfänger wechseln, Taschen umsortieren und ins Posteingangsfach zurückwechseln. Die Versandtasche und Markierungen müssen jeweils aktualisiert oder ausgeblendet werden. Anschließend ausloggen und erneut einloggen, um die Speicherung zu prüfen. Einen tatsächlichen Versand nur mit der gewünschten Auswahl am angezeigten Empfänger starten.
+
+Für die Automationen: zunächst eine Regel mit wenigen günstigen Items an einen eigenen Twink anlegen. Den Briefkasten schließen und erneut öffnen, Empfänger, Porto und zugestellte Stapel prüfen. Danach zwei Empfänger mit überschneidenden Regeln, mehr als zwölf Stapel, Abbruch und einen vorhandenen Entwurf testen. Den Händlerverkauf separat mit grauen und weißen Items prüfen; nur die grauen, verkäuflichen Items dürfen verschwinden. Einstellungen nach `/reload` und auf einem anderen Absender kontrollieren.
 
 Die Schnittstellen wurden mit dem [Forever-UI-Quellcode von Blizzard](https://github.com/Gethe/wow-ui-source/tree/forever) und einem [aus dem Forever-Client exportierten API-Dump](https://atraeau.github.io/WoW-Addons/api.json) abgeglichen. Die Interface-Version wird gezielt verwendet; sie wird nicht als Erkennung einer alten Classic-API interpretiert.

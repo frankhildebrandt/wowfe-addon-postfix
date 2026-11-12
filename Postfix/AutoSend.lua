@@ -86,6 +86,7 @@ function A.Cancel(reason)
     end
     unlockNativeButton()
     setStatus(message)
+    if r.onComplete then r.onComplete(false, message) end
 end
 
 -- Blizzard clears the address during MAIL_SEND_SUCCESS. A user edit, including
@@ -165,7 +166,9 @@ advance = function(r)
         if r.nextIndex > #r.items then
             run = nil
             unlockNativeButton()
-            setStatus(r.sentStacks .. " Stapel in " .. r.sentMails .. " Briefen an " .. r.contact.name .. " versendet.")
+            local message = r.sentStacks .. " Stapel in " .. r.sentMails .. " Briefen an " .. r.contact.name .. " versendet."
+            setStatus(message)
+            if r.onComplete then r.onComplete(true, message) end
             return
         end
         r.state, r.batch, r.deadline = "attach", {}, clock() + ATTACH_TIMEOUT
@@ -208,7 +211,7 @@ advance = function(r)
         return
     end
     local expected = r.items[r.nextIndex]
-    local live = ns.Inventory.ReadSlot(r.contact, expected.bagID, expected.slot)
+    local live = ns.Inventory.ReadSlot(r.contact, expected.bagID, expected.slot, r.rule)
     if not sameItem(expected, live) then
         A.Cancel("Tascheninhalt oder Eignung verändert; bitte die Auswahl neu prüfen."); return
     end
@@ -234,7 +237,8 @@ advance = function(r)
     schedule(r)
 end
 
-function A.Start(contact, items)
+function A.Start(contact, items, options)
+    options = options or {}
     if run then return false, "Ein Versand läuft bereits." end
     if flightLock then return false, "Der vorige Versand ist noch ungeklärt. Bitte das Postfenster erneut öffnen." end
     for _, name in ipairs({ "GetTime", "GetCursorInfo", "ClearCursor", "HasSendMailItem", "GetSendMailItem",
@@ -257,7 +261,7 @@ function A.Start(contact, items)
     for _, record in ipairs(items) do
         local key = tostring(record.bagID) .. ":" .. tostring(record.slot)
         if seen[key] then return false, "Ein Gegenstand ist doppelt ausgewählt." end
-        local live = ns.Inventory.ReadSlot(contact, record.bagID, record.slot)
+        local live = ns.Inventory.ReadSlot(contact, record.bagID, record.slot, options.rule)
         if not sameItem(record, live) then return false, "Tascheninhalt verändert; bitte die Auswahl neu prüfen." end
         local snapshot = {}
         for field, value in pairs(live) do snapshot[field] = value end
@@ -270,6 +274,7 @@ function A.Start(contact, items)
         state = "attach", deadline = clock() + ATTACH_TIMEOUT,
         subject = SendMailSubjectEditBox:GetText() or "",
         body = SendMailBodyEditBox and SendMailBodyEditBox:GetText() or "",
+        rule = options.rule, onComplete = options.onComplete,
     }
     lockNativeButton()
     progress(run)

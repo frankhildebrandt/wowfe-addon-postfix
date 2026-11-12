@@ -69,6 +69,7 @@ function M.NewDatabase(existing)
     if db.version == nil then db.version = 2 end
     if type(db.characters) ~= "table" then db.characters = {} end
     if type(db.socials) ~= "table" then db.socials = {} end
+    if type(db.automations) ~= "table" then db.automations = {} end
     if db.version == 1 then db.hasLegacyIdentities = true end
     return db
 end

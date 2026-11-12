@@ -362,4 +362,78 @@ h.succeed(false)
 h.advance(2)
 check(not h.A.IsRunning() and #h.sent == 1, "User clearing the recipient cancels despite native-reset allowance")
 
+-- Exercise the real automation scheduler with the real attachment/send engine.
+local function automationFixture()
+    local options = { sendTab = false }
+    local state = fixture(2, options)
+    local ns = state.ns
+    assert(loadfile("Postfix/Rules.lua"))("Postfix", ns)
+    ns.current = ns.Model.SaveCharacter(ns.db, ns.current)
+    state.second = ns.Model.SaveCharacter(ns.db, {
+        name = "Borin Eisenhand", realm = "Ruleset", realmID = 93, faction = "Horde",
+    })
+    ns.Inventory.ReadSlot = function(_, bag, slot, rule)
+        local record = state.inventory[bag .. ":" .. slot]
+        assert(rule, "Automation forwards its rule on every live item revalidation")
+        return record and rule.items[record.itemID] and copy(record) or nil, false
+    end
+    ns.Inventory.Scan = function(_, rule)
+        local records = {}
+        for _, record in pairs(state.inventory) do
+            if rule.items[record.itemID] then records[#records + 1] = copy(record) end
+        end
+        return { groups = { { items = records } }, pending = false }
+    end
+    ns.SelectRecipient = function(contact)
+        ns.selected = contact
+        SendMailNameEditBox:SetText(contact.mailName or contact.name)
+    end
+    MailFrameTab_OnClick = function(_, tab) assert(tab == 2); options.sendTab = true end
+    assert(loadfile("Postfix/Automation.lua"))("Postfix", ns)
+    assert(ns.Automation.SaveRule({ recipientKey = state.contact.key, items = { [2001] = true } }))
+    assert(ns.Automation.SaveRule({ recipientKey = state.second.key, items = { [2002] = true } }))
+    SendMailNameEditBox:SetText("")
+    SendMailSubjectEditBox:SetText("")
+    ns.Automation.SetEnabled(true)
+    ns.Automation.OnEvent("MAIL_SHOW")
+    return state
+end
+
+h = automationFixture()
+h.advance(1)
+check(#h.sent == 1 and h.sent[1].name == h.contact.name and h.ns.Automation.IsRunning(),
+    "Real mailbox automation submits the first configured recipient from Inbox")
+h.advance(1)
+check(#h.sent == 1, "Automation cannot submit the next recipient before a real server success")
+h.succeed(true)
+h.advance(1)
+check(#h.sent == 2 and h.sent[2].name == h.second.name and h.sent[2].attachments[1].itemID == 2002,
+    "Real completion callback switches recipient and sends only that rule's items")
+h.succeed(false)
+h.advance(1)
+check(not h.A.IsRunning() and not h.ns.Automation.IsRunning() and h.ns.Automation.GetStatus():find("2 Stapel", 1, true),
+    "Confirmed completion of all real sends ends both engines")
+
+h = automationFixture()
+h.advance(1)
+h.pending = false
+h.A.OnEvent("MAIL_FAILED")
+h.advance(10)
+check(not h.ns.Automation.IsRunning() and #h.sent == 1, "A real mail failure stops every later automation recipient")
+
+h = automationFixture()
+h.advance(0.25)
+h.ns.Automation.Cancel("Stop integration test")
+h.advance(10)
+check(not h.A.IsRunning() and #h.sent == 0, "Stopping automation also stops a real engine before it submits the first mail")
+
+h = automationFixture()
+h.advance(1)
+h.ns.Automation.Cancel("Stop submitted automation")
+check(h.ns.Automation.GetStatus():find("kann noch zugestellt werden", 1, true),
+    "Automation cancellation preserves the in-flight delivery warning from the send engine")
+h.succeed(true)
+h.advance(10)
+check(#h.sent == 1 and not h.ns.Automation.IsRunning(), "Late success after stopping automation cannot send to another recipient")
+
 print("Auto-send: " .. assertions .. " assertions passed")

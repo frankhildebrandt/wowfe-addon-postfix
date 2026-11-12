@@ -249,7 +249,26 @@ check(recipeReads == 2 and messages[#messages]:find("Kein eigener", 1, true), "E
 linked = false
 local beforeHelp = #messages
 SlashCmdList.POSTFIX("")
-check(#messages == beforeHelp + 2 and messages[#messages]:find("/postfix status", 1, true), "Default slash command provides setup and usage")
+check(#messages == beforeHelp + 3 and messages[#messages - 1]:find("/postfix status", 1, true), "Default slash command provides setup and usage")
+check(messages[#messages]:find("/postfix automation", 1, true), "Help includes automation settings")
+local automationEvents, saleEvents, settingsOpened = {}, {}, 0
+ns.Automation = { OnEvent = function(event)
+    automationEvents[#automationEvents + 1] = { event = event, mailOpen = ns.mailOpen }
+end }
+ns.AutoSell = { OnEvent = function(event) saleEvents[#saleEvents + 1] = event end }
+ns.AutomationUI = { Toggle = function() settingsOpened = settingsOpened + 1 end }
+SlashCmdList.POSTFIX("automation")
+SlashCmdList.POSTFIX("config")
+check(settingsOpened == 2, "Settings can be opened outside the mailbox")
+fire("MAIL_SHOW")
+check(automationEvents[#automationEvents].event == "MAIL_SHOW" and automationEvents[#automationEvents].mailOpen,
+    "Mailbox automation runs after the mailbox is initialized")
+fire("MAIL_CLOSED")
+check(automationEvents[#automationEvents].event == "MAIL_CLOSED" and not automationEvents[#automationEvents].mailOpen,
+    "Mailbox close reaches automation after selection cleanup")
+fire("MERCHANT_SHOW")
+check(saleEvents[#saleEvents] == "MERCHANT_SHOW" and registered.MERCHANT_SHOW and registered.MERCHANT_CLOSED,
+    "Merchant events are registered and forwarded to the seller")
 
 local clubReady, clubReads = false, 0
 local members = { 11, 12 }
