@@ -290,13 +290,9 @@ function UI.Initialize()
         if picker:IsShown() then picker:Hide() else ShowContacts("") end
     end)
     Label(panel, "Ganze Gruppen", 257, -289, 480, "GameFontNormalSmall")
-    local index = 0
-    for _, id in ipairs(ns.Rules.GroupOrder) do
-        if id ~= "disenchant" then
-            index = index + 1
-            groupChecks[id] = Checkbox("PostfixAutomationGroup_" .. id, panel, ns.Rules.GroupLabels[id],
-                254 + ((index - 1) % 2) * 244, -311 - math.floor((index - 1) / 2) * 24, 215)
-        end
+    for index, id in ipairs(ns.Rules.GroupOrder) do
+        groupChecks[id] = Checkbox("PostfixAutomationGroup_" .. id, panel, ns.Rules.GroupLabels[id],
+            254 + ((index - 1) % 2) * 244, -311 - math.floor((index - 1) / 2) * 24, 215)
     end
     Label(panel, "Einzelne Items: IDs durch Leerzeichen/Komma trennen oder Item hierher ziehen.", 257, -462, 481)
     itemInput = Editbox("PostfixAutomationItems", panel, 262, -496, 476, 25)

@@ -144,7 +144,8 @@ settings.sellWorseGear = true; UI.Refresh()
 check(gearToggle:GetChecked(), "Refreshing reflects the saved equipment option")
 gearToggle:SetChecked(false); gearToggle:Fire("OnClick")
 check(not settings.sellWorseGear, "The equipment sale checkbox also disables the setting")
-check(frames.PostfixAutomationGroup_disenchant == nil, "Disenchant equipment is not a bulk group option")
+local disenchant = frames.PostfixAutomationGroup_disenchant
+check(disenchant and not disenchant:GetChecked(), "Disenchant equipment is an opt-in automation group")
 
 local recipient, items = frames.PostfixAutomationRecipient, frames.PostfixAutomationItems
 frames.PostfixAutomationSave:Fire("OnClick")
@@ -212,6 +213,16 @@ check(#settings.rules == 1 and settings.rules[1].recipientKey == alva.key and no
 ns.selected = alva
 frames.PostfixAutomationNew:Fire("OnClick")
 check(recipient:GetText() == alva.name, "A new rule can inherit the currently selected mailbox recipient")
+disenchant:SetChecked(true)
+frames.PostfixAutomationSave:Fire("OnClick")
+check(#settings.rules == 2 and settings.rules[2].groups.disenchant
+    and not next(settings.rules[2].items) and not settings.rules[2].groups.cloth,
+    "Disenchant equipment can be saved as a group-only rule")
+disenchant:SetChecked(false)
+frames.PostfixAutomationRule2:Fire("OnClick")
+check(disenchant:GetChecked(), "Selecting a saved disenchant rule restores the group selection")
+frames.PostfixAutomationNew:Fire("OnClick")
+check(not disenchant:GetChecked(), "New rules do not inherit automatic disenchant selection")
 running = true; UI.Refresh()
 check(frames.PostfixAutomationStop:IsShown(), "Running automatic mail has a visible stop control")
 frames.PostfixAutomationStop:Fire("OnClick")

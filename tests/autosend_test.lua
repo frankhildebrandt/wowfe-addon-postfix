@@ -436,4 +436,64 @@ h.succeed(true)
 h.advance(10)
 check(#h.sent == 1 and not h.ns.Automation.IsRunning(), "Late success after stopping automation cannot send to another recipient")
 
+-- Keep inventory eligibility real when exercising automatic disenchant shipments.
+local function disenchantFixture()
+    local state = fixture(3)
+    local ns = state.ns
+    ns.current = ns.Model.SaveCharacter(ns.db, ns.current)
+    state.contact.professions = { { skillLineID = 333, rank = 75, name = "Enchanting" } }
+    for _, item in pairs(state.inventory) do item.quality, item.count = 2, 1 end
+    state.inventory["0:3"].isBound = true
+    C_Container.GetContainerNumSlots = function(bag) return bag == 0 and 3 or 0 end
+    C_Container.GetContainerItemInfo = function(bag, slot)
+        local item = state.inventory[bag .. ":" .. slot]
+        if item then
+            return { itemID = item.itemID, stackCount = item.count, hyperlink = item.link,
+                isLocked = false, isBound = item.isBound == true }
+        end
+    end
+    C_Container.GetContainerItemQuestInfo = function() return { isQuestItem = false } end
+    C_Container.GetContainerItemEquipmentSetInfo = function(bag, slot)
+        return state.inventory[bag .. ":" .. slot].inSet == true
+    end
+    C_Item = { GetItemInfo = function(link)
+        return "Disenchantable chest", link, 2, 30, 25, "Armor", "Cloth", 1,
+            "INVTYPE_CHEST", 134400, 0, 4, 1, 2, 0
+    end }
+    ITEM_DISENCHANT_MIN_SKILL = "Disenchant requires %s (%d)"
+    C_TooltipInfo = { GetBagItem = function()
+        return { lines = { { leftText = "Disenchant requires Enchanting (50)" } } }
+    end }
+    assert(loadfile("Postfix/Rules.lua"))("Postfix", ns)
+    assert(loadfile("Postfix/Inventory.lua"))("Postfix", ns)
+    assert(loadfile("Postfix/Automation.lua"))("Postfix", ns)
+    assert(ns.Automation.SaveRule({ recipientKey = state.contact.key, groups = { disenchant = true } }))
+    SendMailNameEditBox:SetText("")
+    SendMailSubjectEditBox:SetText("")
+    ns.Automation.SetEnabled(true)
+    ns.Automation.OnEvent("MAIL_SHOW")
+    return state
+end
+
+h = disenchantFixture()
+h.advance(1)
+check(#h.sent == 1 and h.sent[1].name == h.contact.name and #h.sent[1].attachments == 2
+    and h.sent[1].attachments[1].itemID == 2001 and h.sent[1].attachments[2].itemID == 2002,
+    "Automatic disenchant group sends verified unbound bind-on-equip gear through the real inventory and send engines")
+check(h.inventory["0:3"] and h.inventory["0:3"].itemID == 2003,
+    "Soulbound disenchantable gear remains in the bag during automatic mailing")
+h.succeed(true)
+h.advance(1)
+check(not h.A.IsRunning() and not h.ns.Automation.IsRunning(), "Confirmed disenchant shipment completes both engines")
+
+for _, protection in ipairs({ "isBound", "inSet" }) do
+    h = disenchantFixture()
+    h.advance(0.25)
+    check(h.attachments[1] and h.inventory["0:2"], "A disenchant queue waits for its first attachment before taking the next item")
+    h.inventory["0:2"][protection] = true
+    h.advance(1)
+    check(#h.sent == 0 and h.inventory["0:2"] and not h.A.IsRunning() and not h.ns.Automation.IsRunning(),
+        "Live disenchant eligibility stops automatic submission after protection changes: " .. protection)
+end
+
 print("Auto-send: " .. assertions .. " assertions passed")

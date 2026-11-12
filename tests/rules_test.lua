@@ -87,5 +87,17 @@ check(R.Classify(target, gear, rule) == nil, "Bulk recipe rules never automatica
 rule.groups, rule.items = {}, { [1001] = true }
 check(R.Classify(contact(197), gear, rule).id == "explicit", "Specific item ID can explicitly opt equipment into automation")
 rule.groups, rule.items = { disenchant = true }, {}
-check(R.Classify(enchanting, gear, rule) == nil, "Disenchant equipment cannot enter automation through bulk selection")
+local automatic = R.Classify(enchanting, gear, rule)
+check(automatic and automatic.id == "disenchant", "Selected disenchant group includes verified equipment in automation")
+check(not automatic.reason:find("einzeln auswählen", 1, true), "Automatic disenchant rule does not ask for manual item selection")
+enchanting.professions[1].rank = 0
+check(R.Classify(enchanting, gear, rule) == nil, "Automatic disenchant group still requires a capable enchanter")
+enchanting.professions[1].rank = 75
+gear.disenchantSkill = 76
+check(R.Classify(enchanting, gear, rule) == nil, "Automatic disenchant group respects required recipient skill")
+gear.disenchantSkill, gear.canDisenchant = 1, false
+check(R.Classify(enchanting, gear, rule) == nil, "Automatic disenchant group still requires native eligibility")
+gear.canDisenchant = true
+rule.groups = { enchanting = true }
+check(R.Classify(enchanting, gear, rule) == nil, "Enchanting materials alone do not opt equipment into automation")
 print("Rules: " .. tests .. " assertions passed")

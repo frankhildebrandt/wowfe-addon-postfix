@@ -96,7 +96,7 @@ function R.Classify(contact, item, rule)
         return result("recipes", "Zutat für ein eingelesenes, gelerntes Rezept: " .. table.concat(matches, ", ") .. ".", not gear)
     end
 
-    if rule then return nil end
+    if rule and not (rule.groups and rule.groups.disenchant) then return nil end
 
     if gear and item.canDisenchant == true and gearSlots[item.equipLoc]
         and type(item.quality) == "number" and item.quality >= 2 and item.quality <= 4
@@ -107,7 +107,8 @@ function R.Classify(contact, item, rule)
         local enchanting = profession(contact, 333)
         if enchanting and type(enchanting.rank) == "number" and enchanting.rank >= item.disenchantSkill then
             return result("disenchant", "Nativer Gegenstandshinweis: Verzauberungskunst " .. item.disenchantSkill
-                .. " benötigt; gespeichert: " .. enchanting.rank .. ". Ausrüstung bitte einzeln auswählen.", false)
+                .. " benötigt; gespeichert: " .. enchanting.rank
+                .. (rule and ". Automationsregel: Entzaubern." or ". Ausrüstung bitte einzeln auswählen."), false)
         end
     end
     return nil
