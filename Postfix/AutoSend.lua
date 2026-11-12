@@ -26,6 +26,16 @@ local function anyAttachment()
     for index = 1, limit() do if HasSendMailItem(index) then return true end end
     return false
 end
+local function moneyChanged(r)
+    if r.editingMoney then return false end
+    local expected = r.mailMoney or 0
+    local amount = GetSendMailMoney() or 0
+    -- The native frame may clear its draft before our success handler runs.
+    if r.state == "await_success" and amount == 0 then expected = 0 end
+    return amount ~= expected or (GetSendMailCOD() or 0) ~= 0
+        or (SendMailCODButton and SendMailCODButton:GetChecked())
+        or (SendMailMoney and MoneyInputFrame_GetCopper and MoneyInputFrame_GetCopper(SendMailMoney) ~= 0)
+end
 local function commandPending()
     return C_Mail and C_Mail.IsCommandPending and C_Mail.IsCommandPending()
 end
@@ -36,6 +46,13 @@ local function sameItem(left, right)
     return left and right and left.itemID == right.itemID and left.count == right.count
         and itemLink(left.link) == itemLink(right.link)
         and (not left.guid or not right.guid or left.guid == right.guid)
+end
+local function sourceMatches(expected, live)
+    if not live then return false end
+    local source = {}
+    for key, value in pairs(expected) do source[key] = value end
+    source.count = expected.sourceCount or expected.count
+    return sameItem(source, live)
 end
 local function recipientMatches(r, text)
     return ns.Model.CharacterKey(text or "", r.contact.realm, r.contact.realmID) == r.contact.key
@@ -112,7 +129,7 @@ local function guard(r)
     if not shown() then return "Postfenster geschlossen; Versand gestoppt." end
     if InCombatLockdown() then return "Im Kampf; Versand gestoppt." end
     if not ns.selected or ns.selected.key ~= r.contact.key then return "Empfänger geändert; Versand gestoppt." end
-    if moneyPresent() then return "Geld oder Nachnahme im Brief; Versand gestoppt." end
+    if moneyChanged(r) then return "Geld oder Nachnahme im Brief verändert; Versand gestoppt." end
     if r.state ~= "await_success" and r.state ~= "settle" and not recipientMatches(r, recipientText()) then
         return "Empfänger geändert; Versand gestoppt."
     end
@@ -192,13 +209,23 @@ advance = function(r)
     if #r.batch == limit() or r.nextIndex > #r.items then
         if #r.batch == 0 or not validateBatch(r) then A.Cancel("Anhänge verändert; Versand gestoppt."); return end
         local price = GetSendMailPrice()
-        if type(price) ~= "number" or price < 0 or GetMoney() < price then
-            A.Cancel("Nicht genug Geld für das Porto; Versand gestoppt."); return
+        if type(price) ~= "number" or price < 0 or GetMoney() < price + (r.sentMails == 0 and r.money or 0) then
+            A.Cancel("Nicht genug Geld für Betrag und Porto; Versand gestoppt."); return
         end
+        if r.sentMails == 0 and r.money > 0 then
+            r.mailMoney, r.editingMoney = r.money, true
+            local ok = pcall(SetSendMailMoney, r.money)
+            r.editingMoney = false
+            if not ok or moneyChanged(r) or GetSendMailMoney() ~= r.money then
+                A.Cancel("Geld konnte nicht beigefügt werden; Versand gestoppt."); return
+            end
+        end
+        if run ~= r then return end
         local subject = r.subject ~= "" and r.subject or "Postfix: Berufsmaterialien"
         if r.totalMails > 1 then subject = subject .. " (" .. (r.sentMails + 1) .. "/" .. r.totalMails .. ")" end
         SendMailSubjectEditBox:SetText(subject)
         if SendMailBodyEditBox then SendMailBodyEditBox:SetText(r.body) end
+        if run ~= r then return end
         r.state, r.deadline = "await_success", clock() + SEND_TIMEOUT
         r.submitted = true
         setStatus("Brief " .. (r.sentMails + 1) .. "/" .. r.totalMails .. " wird versendet …")
@@ -212,7 +239,7 @@ advance = function(r)
     end
     local expected = r.items[r.nextIndex]
     local live = ns.Inventory.ReadSlot(r.contact, expected.bagID, expected.slot, r.rule)
-    if not sameItem(expected, live) then
+    if not sourceMatches(expected, live) then
         A.Cancel("Tascheninhalt oder Eignung verändert; bitte die Auswahl neu prüfen."); return
     end
     -- Validate every earlier attachment before adding another one.
@@ -221,7 +248,9 @@ advance = function(r)
     r.waiting = { index = #r.batch + 1, record = expected }
     r.ownsCursor = true
     local ok = pcall(function()
-        C_Container.PickupContainerItem(expected.bagID, expected.slot)
+        if expected.sourceCount and expected.count < expected.sourceCount then
+            C_Container.SplitContainerItem(expected.bagID, expected.slot, expected.count)
+        else C_Container.PickupContainerItem(expected.bagID, expected.slot) end
         local kind, id = GetCursorInfo()
         if kind ~= "item" or id ~= expected.itemID then error("Unexpected cursor item") end
         ClickSendMailItemButton(r.waiting.index)
@@ -257,23 +286,33 @@ function A.Start(contact, items, options)
     if SendMailFrame.sendMode == "reply" then return false, "Für Auto-Senden bitte einen neuen Brief öffnen." end
     if commandPending() then return false, "Der Postdienst ist noch beschäftigt." end
     if type(items) ~= "table" or #items == 0 then return false, "Bitte Gegenstände auswählen." end
+    local money = options.money or 0
+    if type(money) ~= "number" or money < 0 or money > 9999999999 or money % 1 ~= 0 then return false, "Ungültiger Geldbetrag." end
+    if money > 0 and type(SetSendMailMoney) ~= "function" then return false, "Geldversand nicht verfügbar." end
     local queue, seen = {}, {}
     for _, record in ipairs(items) do
         local key = tostring(record.bagID) .. ":" .. tostring(record.slot)
         if seen[key] then return false, "Ein Gegenstand ist doppelt ausgewählt." end
         local live = ns.Inventory.ReadSlot(contact, record.bagID, record.slot, options.rule)
-        if not sameItem(record, live) then return false, "Tascheninhalt verändert; bitte die Auswahl neu prüfen." end
+        if not sourceMatches(record, live) then return false, "Tascheninhalt verändert; bitte die Auswahl neu prüfen." end
+        if type(record.count) ~= "number" or record.count < 1 or record.count % 1 ~= 0 or record.count > live.count then
+            return false, "Ungültige Materialmenge."
+        end
+        if record.count < live.count and type(C_Container.SplitContainerItem) ~= "function" then return false, "Stapelteilung nicht verfügbar." end
         local snapshot = {}
         for field, value in pairs(live) do snapshot[field] = value end
+        snapshot.sourceCount, snapshot.count = live.count, record.count
         queue[#queue + 1], seen[key] = snapshot, true
     end
+    if GetMoney() < money then return false, "Nicht genug Geld für Auftrag und Porto." end
     serial = serial + 1
     run = {
         id = serial, contact = contact, items = queue, nextIndex = 1, batch = {},
         sentMails = 0, sentStacks = 0, totalMails = math.ceil(#queue / limit()),
         state = "attach", deadline = clock() + ATTACH_TIMEOUT,
-        subject = SendMailSubjectEditBox:GetText() or "",
-        body = SendMailBodyEditBox and SendMailBodyEditBox:GetText() or "",
+        subject = options.subject or SendMailSubjectEditBox:GetText() or "",
+        body = options.body or (SendMailBodyEditBox and SendMailBodyEditBox:GetText() or ""),
+        money = money, mailMoney = 0,
         rule = options.rule, onComplete = options.onComplete,
     }
     lockNativeButton()
@@ -290,7 +329,7 @@ function A.OnEvent(event, ...)
     local r = run
     if not r then return end
     if event == "MAIL_SEND_SUCCESS" and r.state == "await_success" then
-        r.submitted = false
+        r.submitted, r.mailMoney = false, 0
         r.sentMails, r.sentStacks = r.sentMails + 1, r.sentStacks + #r.batch
         r.state, r.deadline = "settle", clock() + ATTACH_TIMEOUT
         schedule(r, 0.2)
@@ -302,7 +341,7 @@ function A.OnEvent(event, ...)
         if event == "MAIL_CLOSED" then r.submitted = false end
         A.Cancel(event == "MAIL_CLOSED" and "Postfenster geschlossen; Versand gestoppt." or "Im Kampf; Versand gestoppt.")
     elseif event == "SEND_MAIL_MONEY_CHANGED" or event == "SEND_MAIL_COD_CHANGED" then
-        if moneyPresent() then A.Cancel("Geld oder Nachnahme geändert; Versand gestoppt.") end
+        if moneyChanged(r) then A.Cancel("Geld oder Nachnahme geändert; Versand gestoppt.") end
     elseif event == "MAIL_SEND_INFO_UPDATE" or event == "BAG_UPDATE_DELAYED" then
         schedule(r)
     elseif event == "UI_ERROR_MESSAGE" then

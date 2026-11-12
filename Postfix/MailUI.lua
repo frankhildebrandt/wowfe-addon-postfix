@@ -108,7 +108,12 @@ local function MakeRow(index)
     row.detailText:SetWordWrap(false)
     row.detailText:SetTextColor(0.65, 0.69, 0.72)
 
-    row:SetScript("OnClick", function(self)
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetScript("OnClick", function(self, button)
+        if self.contact and button == "RightButton" and ns.ChatRecipes then
+            ns.ChatRecipes.Show(self.contact)
+            return
+        end
         if self.contact then
             Choose(self.contact)
         end
@@ -119,6 +124,9 @@ local function MakeRow(index)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(Safe(self.contact.name))
         GameTooltip:AddLine(Safe(ns.Model.DescribeProfessions(self.contact)), 0.85, 0.85, 0.85, true)
+        if next(self.contact.books or {}) then
+            GameTooltip:AddLine("Rechtsklick: gespeicherte Rezeptbücher im Chat anzeigen und anklicken.", 0.4, 0.9, 0.8, true)
+        end
         if not ns.Model.HasRecipeData(self.contact) then
             local message = "Für diesen Empfänger sind keine Berufsrezepte bekannt."
             if self.groupID == "own" then

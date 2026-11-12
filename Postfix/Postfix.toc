@@ -3,17 +3,20 @@
 ## Notes: Mail rules, grouped recipients, material highlights and automatic junk and lower-level gear sales for WoW Forever.
 ## Notes-deDE: Versandregeln, Empfängersuche, Berufsmarkierungen und automatischer Verkauf grauer Items und schlechterer Kleidung.
 ## Author: Frank
-## Version: 0.3.1
+## Version: 0.4.0
 ## SavedVariables: PostfixDB
 
 Model.lua
 Professions.lua
+ChatRecipes.lua
 Rules.lua
 Inventory.lua
 Equipment.lua
 MailUI.lua
 Bags.lua
 AutoSend.lua
+RecipePackages.lua
+RecipeUI.lua
 Automation.lua
 AutoSell.lua
 AutomationUI.lua

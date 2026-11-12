@@ -294,6 +294,15 @@ SLASH_POSTFIX1 = "/postfix"
 SlashCmdList.POSTFIX = function(input)
     if not initialized then initialize() end
     if not initialized then return end
+    local verb, recipeQuery = (input or ""):match("^%s*(%S+)%s*(.-)%s*$")
+    if verb and verb:lower() == "rezepte" and ns.ChatRecipes then
+        local count = 0
+        for _, contact in ipairs(ns.Model.FindRecipeBooks(ns.db, recipeQuery)) do
+            count = count + ns.ChatRecipes.Show(contact)
+        end
+        if count == 0 then say("Keine passenden Rezeptbücher gespeichert.") end
+        return
+    end
     local command = (input or ""):match("^%s*(.-)%s*$"):lower()
     if command == "scan" then
         scanProfession(true)
@@ -313,6 +322,7 @@ SlashCmdList.POSTFIX = function(input)
     else
         say("Am Briefkasten im Reiter „Post senden“ den Pfeil neben „An“ öffnen; nach Name oder Beruf suchen.")
         say("Jeden Twink einmal einloggen und die Berufsfenster öffnen. /postfix scan liest erneut ein; /postfix status zeigt gespeicherte Daten.")
+        say("/postfix rezepte [Name oder Beruf] zeigt gespeicherte Rezeptbücher als anklickbare Links.")
         say("Optionen → Add-ons → Postfix: /postfix settings oder /postfix automation öffnet Versandregeln und Händlerverkauf.")
     end
 end
@@ -334,6 +344,9 @@ events:SetScript("OnEvent", function(_, event, arg1, ...)
     end
     if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then initialize() end
     if not initialized then return end
+    if ns.ChatRecipes and ns.ChatRecipes.OnEvent(event, arg1, ...) then
+        later("chatRecipes", refreshSelection)
+    end
     if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
         later("character", function() captureCharacter(); refreshSelection() end)
         requestSocial()
@@ -416,4 +429,10 @@ for _, event in ipairs({
 }) do
     -- Forever can drop events between builds; do not abort addon loading for one.
     pcall(events.RegisterEvent, events, event)
+end
+
+if ns.ChatRecipes then
+    for _, event in ipairs(ns.ChatRecipes.events) do
+        pcall(events.RegisterEvent, events, event)
+    end
 end

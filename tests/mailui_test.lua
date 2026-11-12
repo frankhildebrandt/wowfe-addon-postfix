@@ -73,7 +73,7 @@ for _, name in ipairs({
     "SetHighlightTexture", "SetAllPoints", "SetColorTexture", "SetJustifyH", "SetWordWrap",
     "EnableMouse", "SetFrameStrata", "SetFrameLevel", "SetBackdrop", "SetBackdropColor",
     "SetBackdropBorderColor", "SetAutoFocus", "SetMaxLetters", "SetAltArrowKeyMode",
-    "EnableMouseWheel", "SetMaxLines", "HighlightText", "SetOwner", "AddLine",
+    "RegisterForClicks", "EnableMouseWheel", "SetMaxLines", "HighlightText", "SetOwner", "AddLine",
 }) do
     Frame[name] = function() end
 end
@@ -157,6 +157,13 @@ for _, child in ipairs(scroll.scrollChild.children) do
 end
 Check(contactRows == 602 and headerRows == 3, "all grouped contacts remain accessible beyond visible rows")
 Check(scroll.scrollChild:GetHeight() > scroll:GetHeight(), "large guild creates scrollable content")
+
+local bookContact
+ns.ChatRecipes = { Show = function(contact) bookContact = contact end }
+for _, child in ipairs(scroll.scrollChild.children) do
+    if child.contact == friend then child:RunScript("OnClick", "RightButton"); break end
+end
+Check(bookContact == friend and popup:IsShown() and selectCalls == 0, "right-click shows books without changing recipient")
 
 search:UserText("Alchemie")
 Check(lastQuery == "Alchemie", "custom search forwards name and profession query to model")
