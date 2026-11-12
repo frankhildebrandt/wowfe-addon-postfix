@@ -56,7 +56,7 @@ local alva = ns.Model.SaveCharacter(ns.db, {
 })
 local friendKey = ns.Model.CharacterKey("Borin Sturmfall", "Forever", 93)
 ns.Model.SaveSocial(ns.db, ns.current.key, "friends", { { name = "Borin Sturmfall", realm = "Forever", realmID = 93 } })
-local settings, nextID, running, cancellations = { enabled = false, sellGrey = false, rules = {} }, 1, false, 0
+local settings, nextID, running, cancellations = { enabled = false, sellGrey = false, sellWorseGear = false, rules = {} }, 1, false, 0
 local function Copy(value)
     if type(value) ~= "table" then return value end
     local result = {}
@@ -67,6 +67,7 @@ ns.Automation = {
     GetSettings = function() return settings end,
     SetEnabled = function(value) settings.enabled = value end,
     SetSellGrey = function(value) settings.sellGrey = value end,
+    SetSellWorseGear = function(value) settings.sellWorseGear = value end,
     GetStatus = function() return running and "Versand läuft" or "" end,
     IsRunning = function() return running end,
     Cancel = function() running = false; cancellations = cancellations + 1 end,
@@ -95,14 +96,30 @@ UI.Initialize()
 check(#UISpecialFrames == 1, "Repeated initialization does not duplicate escape handling")
 UI.Toggle()
 check(panel:IsShown(), "Slash-command toggle opens configuration")
-local mailToggle, saleToggle = frames.PostfixAutomationEnabled, frames.PostfixAutomationSellGrey
-check(not mailToggle:GetChecked() and not saleToggle:GetChecked(), "Both automations start opt-in")
+local mailToggle, saleToggle, gearToggle = frames.PostfixAutomationEnabled, frames.PostfixAutomationSellGrey,
+    frames.PostfixAutomationSellWorseGear
+check(gearToggle and not mailToggle:GetChecked() and not saleToggle:GetChecked() and not gearToggle:GetChecked(),
+    "Mail automation and both sale options start opt-in")
+check(gearToggle.label:GetText():find("Gegenstandsstufe", 1, true)
+    and gearToggle.label:GetText():find("Ausrüstungssets bleiben geschützt", 1, true),
+    "Equipment sale explains the comparison and saved-set protection")
 mailToggle:SetChecked(true); mailToggle:Fire("OnClick")
 check(settings.enabled and not settings.sellGrey, "Mail setting does not enable automatic sales")
 saleToggle:SetChecked(true); saleToggle:Fire("OnClick")
 check(settings.enabled and settings.sellGrey, "Grey sales have an independent persisted toggle")
 mailToggle:SetChecked(false); mailToggle:Fire("OnClick")
 check(not settings.enabled and settings.sellGrey, "Grey sales remain enabled when automatic mail is disabled")
+gearToggle:SetChecked(true); gearToggle:Fire("OnClick")
+check(settings.sellWorseGear and settings.sellGrey and not settings.enabled,
+    "Worse equipment sale has an independent persisted toggle")
+saleToggle:SetChecked(false); saleToggle:Fire("OnClick")
+check(settings.sellWorseGear and not settings.sellGrey, "Worse equipment sale works without grey sales")
+settings.sellWorseGear = nil; UI.Refresh()
+check(not gearToggle:GetChecked(), "Old settings without the equipment option display it as disabled")
+settings.sellWorseGear = true; UI.Refresh()
+check(gearToggle:GetChecked(), "Refreshing reflects the saved equipment option")
+gearToggle:SetChecked(false); gearToggle:Fire("OnClick")
+check(not settings.sellWorseGear, "The equipment sale checkbox also disables the setting")
 check(frames.PostfixAutomationGroup_disenchant == nil, "Disenchant equipment is not a bulk group option")
 
 local recipient, items = frames.PostfixAutomationRecipient, frames.PostfixAutomationItems

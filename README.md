@@ -48,7 +48,12 @@ Beim nächsten Öffnen des Briefkastens wechselt Postfix bei passenden Items sel
 
 Ein vorhandener Briefentwurf, Geld/Nachnahme oder ein belegter Mauszeiger verhindert den automatischen Start. Gebundene Items, Questgegenstände und Teile gespeicherter Ausrüstungssets bleiben ausgeschlossen. Schließen des Briefkastens, Kampf, Änderungen an Regeln oder Empfänger sowie Versandfehler stoppen den Ablauf. Ein bereits an den Server übergebener Brief kann noch zugestellt werden; ein unbestätigter Versand wird nicht automatisch wiederholt. Pro Briefkastenbesuch läuft die Automation einmal; neu erhaltene Items werden beim nächsten Öffnen berücksichtigt. Normales Porto wird vom Absender bezahlt.
 
-Für den Händlerverkauf **Graue Gegenstände beim Händler automatisch verkaufen** aktivieren. Beim Öffnen eines Händlers verkauft Postfix graue Items mit Verkaufswert aus den getragenen Taschen, einschließlich Reagenzientasche. Questgegenstände, gesperrte Items und Teile gespeicherter Ausrüstungssets werden übersprungen. Im Kampf, bei belegtem Mauszeiger, im Rückkaufreiter oder Reparaturmodus wird nicht verkauft. Nach dem Verkauf erscheint eine Zusammenfassung im Chat.
+Für den Händlerverkauf stehen zwei unabhängige Optionen zur Verfügung, die beide zunächst ausgeschaltet sind:
+
+- **Graue Gegenstände beim Händler automatisch verkaufen** verkauft graue Items mit Verkaufswert aus den getragenen Taschen, einschließlich Reagenzientasche.
+- **Schlechtere, nicht entzauberbare Ausrüstung beim Händler automatisch verkaufen** berücksichtigt Kleidung, Halsketten, Umhänge, Ringe und Schmuckstücke, auch wenn sie gebunden sind. Die tatsächliche Gegenstandsstufe des Taschenitems muss strikt niedriger als die aktuell angelegte Ausrüstung im passenden Slot sein. Bei Ringen und Schmuckstücken müssen beide Slots belegt und beide angelegten Teile besser sein. Die Nicht-Entzauberbarkeit muss durch den nativen Gegenstandshinweis bestätigt sein; fehlende Verzauberkunst allein genügt nicht. Gleichwertige Teile, leere Vergleichsslots und ungeklärte Daten führen zu keinem Verkauf.
+
+**Teile sämtlicher im Ausrüstungsmanager gespeicherter Sets bleiben bei beiden Optionen geschützt.** Auch Questgegenstände und gesperrte Items werden übersprungen. Setzugehörigkeit, Entzauberbarkeit und angelegte Vergleichsausrüstung werden unmittelbar vor jedem Verkauf erneut geprüft. Im Kampf, bei belegtem Mauszeiger, im Rückkaufreiter oder Reparaturmodus wird nicht verkauft. Nach dem Verkauf erscheint eine Zusammenfassung im Chat.
 
 ## Gegenstandszuordnung
 
@@ -80,7 +85,7 @@ Der manuelle Stapelversand startet durch einen Klick auf **Auto senden**. Aktivi
 | `/postfix` | Kurze Bedienhilfe |
 | `/postfix scan` | Aktuell geöffneten eigenen Beruf erneut einlesen |
 | `/postfix status` | Anzahl gespeicherter Charaktere und Berufe sowie Client-Version anzeigen |
-| `/postfix automation` | Versandregeln und automatischen Verkauf grauer Items konfigurieren |
+| `/postfix automation` | Versandregeln und automatischen Händlerverkauf konfigurieren |
 
 Die kontoweite SavedVariable heißt `PostfixDB`. WoW schreibt sie beim normalen Ausloggen oder bei `/reload` in `WTF/Account/<Account>/SavedVariables/Postfix.lua`. Daten werden lokal gespeichert. Zum vollständigen Zurücksetzen das Spiel schließen und diese Datei sowie gegebenenfalls `Postfix.lua.bak` entfernen.
 
@@ -97,6 +102,6 @@ Die automatisierten Tests prüfen Datenhaltung, Empfängersuche, UI-Ereignisse, 
 
 Für den Spieltest: zwei Twinks mit unterschiedlichen Berufen erfassen, einen Twink am Briefkasten auswählen, passende und unpassende Zutaten vergleichen, den Empfänger wechseln, Taschen umsortieren und ins Posteingangsfach zurückwechseln. Die Versandtasche und Markierungen müssen jeweils aktualisiert oder ausgeblendet werden. Anschließend ausloggen und erneut einloggen, um die Speicherung zu prüfen. Einen tatsächlichen Versand nur mit der gewünschten Auswahl am angezeigten Empfänger starten.
 
-Für die Automationen: zunächst eine Regel mit wenigen günstigen Items an einen eigenen Twink anlegen. Den Briefkasten schließen und erneut öffnen, Empfänger, Porto und zugestellte Stapel prüfen. Danach zwei Empfänger mit überschneidenden Regeln, mehr als zwölf Stapel, Abbruch und einen vorhandenen Entwurf testen. Den Händlerverkauf separat mit grauen und weißen Items prüfen; nur die grauen, verkäuflichen Items dürfen verschwinden. Einstellungen nach `/reload` und auf einem anderen Absender kontrollieren.
+Für die Automationen: zunächst eine Regel mit wenigen günstigen Items an einen eigenen Twink anlegen. Den Briefkasten schließen und erneut öffnen, Empfänger, Porto und zugestellte Stapel prüfen. Danach zwei Empfänger mit überschneidenden Regeln, mehr als zwölf Stapel, Abbruch und einen vorhandenen Entwurf testen. Den grauen Händlerverkauf separat mit grauen und weißen Items prüfen. Anschließend die neue Kleidungsoption getrennt mit günstigeren, gleichwertigen und besseren Teilen sowie entzauberbaren Gegenständen testen. Ein schlechteres Teil zuvor in einem Ausrüstungsset speichern und prüfen, dass es erhalten bleibt; Ringe und Schmuckstücke auch mit einem leeren oder schlechteren zweiten Slot prüfen. Einstellungen nach `/reload` und auf einem anderen Absender kontrollieren.
 
 Die Schnittstellen wurden mit dem [Forever-UI-Quellcode von Blizzard](https://github.com/Gethe/wow-ui-source/tree/forever) und einem [aus dem Forever-Client exportierten API-Dump](https://atraeau.github.io/WoW-Addons/api.json) abgeglichen. Die Interface-Version wird gezielt verwendet; sie wird nicht als Erkennung einer alten Classic-API interpretiert.

@@ -125,22 +125,41 @@ local function fixture(options)
 end
 
 local h = fixture()
-check(not h.A.GetSettings().enabled and not h.A.GetSettings().sellGrey and #h.A.GetSettings().rules == 0,
-    "Mail automation and grey-item sale default to disabled with no rules")
+check(not h.A.GetSettings().enabled and not h.A.GetSettings().sellGrey
+    and h.A.GetSettings().sellWorseGear == false and #h.A.GetSettings().rules == 0,
+    "Mail automation and both sale options default to disabled with no rules")
 h.open()
 h.advance(10)
 check(#h.starts == 0 and not h.A.IsRunning(), "Disabled automation never sends on mailbox opening")
 h.A.SetSellGrey(true)
 check(h.A.GetSettings().sellGrey and not h.A.GetSettings().enabled, "Grey-item sale is independent of mail automation")
+h.A.SetSellWorseGear(true)
+check(h.A.GetSettings().sellWorseGear and h.A.GetSettings().sellGrey and not h.A.GetSettings().enabled,
+    "Worse equipment sale can be enabled independently of mail automation")
+h.A.SetSellGrey(false)
+check(h.A.GetSettings().sellWorseGear and not h.A.GetSettings().sellGrey,
+    "Worse equipment sale remains enabled without grey-item sale")
+h.A.SetSellGrey(true)
 h.A.SetEnabled(true)
 check(h.A.GetSettings().sellGrey and h.A.GetSettings().enabled, "Both settings can independently stay enabled")
 local originalKey = h.ns.current.key
 local settings = h.A.GetSettings()
 h.ns.current = h.first
-check(h.A.GetSettings() ~= settings and not h.A.GetSettings().enabled and not h.A.GetSettings().sellGrey,
+check(h.A.GetSettings() ~= settings and not h.A.GetSettings().enabled and not h.A.GetSettings().sellGrey
+    and not h.A.GetSettings().sellWorseGear,
     "Another sender receives separate disabled settings")
 h.ns.current = h.ns.db.characters[originalKey]
-check(h.A.GetSettings() == settings and settings.sellGrey and settings.enabled, "Switching back restores sender settings")
+check(h.A.GetSettings() == settings and settings.sellGrey and settings.sellWorseGear and settings.enabled,
+    "Switching back restores sender settings")
+local reloadedSettings = fixture({ db = h.ns.db }).A.GetSettings()
+check(reloadedSettings.sellWorseGear and reloadedSettings.sellGrey,
+    "Reloading the saved database preserves both sale options")
+settings.sellWorseGear = nil
+check(not h.A.GetSettings().sellWorseGear, "Existing settings without the new option remain opt-in")
+h.A.SetSellWorseGear(true)
+h.A.SetSellWorseGear(false)
+check(not h.A.GetSettings().sellWorseGear and h.A.GetSettings().sellGrey,
+    "Disabling worse equipment sale preserves grey-item sale")
 
 h = fixture()
 local input = { recipientKey = h.first.key, groups = { cloth = true }, items = { [2589] = true } }

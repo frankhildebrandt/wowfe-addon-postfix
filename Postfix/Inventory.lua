@@ -53,7 +53,8 @@ local function formatPattern(format)
     return pattern .. "$", captures
 end
 
-local function tooltipInfo(bagID, slot)
+-- Read native tooltip evidence shared by mailing and equipment sales.
+function I.ReadTooltip(bagID, slot)
     if not C_TooltipInfo or type(C_TooltipInfo.GetBagItem) ~= "function" then return {}, false end
     local data = call(C_TooltipInfo.GetBagItem, bagID, slot)
     if type(data) ~= "table" then return nil, true end
@@ -134,7 +135,7 @@ local function readSlot(contact, bagID, slot, requested, rule)
     elseif gear then
         return nil, false -- Cannot establish that this equipment is outside all saved sets.
     end
-    local tooltip, pending = tooltipInfo(bagID, slot)
+    local tooltip, pending = I.ReadTooltip(bagID, slot)
     if not tooltip or tooltip.cannotMail then return nil, pending end
     -- Native tooltip evidence supplies both eligibility and the required skill.
     -- A salvage ID list alone cannot establish an offline recipient's required skill.
