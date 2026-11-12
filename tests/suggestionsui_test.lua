@@ -46,6 +46,8 @@ function Frame:GetWidth() return self.width end
 function Frame:GetHeight() return self.height end
 function Frame:SetText(value) self.text = value end
 function Frame:GetText() return self.text end
+function Frame:SetChecked(value) self.checked = value end
+function Frame:GetChecked() return self.checked end
 function Frame:SetPoint(...) self.point = { ... } end
 function Frame:SetBackdrop(value) self.backdrop = value end
 function Frame:SetBackdropBorderColor(...) self.borderColor = { ... } end
@@ -87,6 +89,8 @@ local running, queueStatus, startAllowed = false, nil, true
 local contact = { key = "93:borin sturmfall", name = "Borin Sturmfall", class = "MAGE",
     professions = { { name = "Schneiderei" }, { name = "Verzauberkunst" } } }
 local ns = {
+    db = {},
+    current = { key = "93:sender" },
     mailOpen = false,
     Model = {
         DisplayText = function(value) return tostring(value):gsub("|", "||") end,
@@ -108,6 +112,9 @@ local ns = {
         end,
     },
 }
+local modelNS = {}
+assert(loadfile("Postfix/Model.lua"))("Postfix", modelNS)
+ns.Model.GetMailSettings = modelNS.Model.GetMailSettings
 ns.Inventory.Scan = function(value) assert(value == ns.selected); scanCalls = scanCalls + 1; return scanResult end
 assert(loadfile("Postfix/SuggestionsUI.lua"))("Postfix", ns)
 local UI = ns.SuggestionsUI
@@ -123,6 +130,7 @@ local panel = frames.PostfixSuggestionsPanel
 local scroll = frames.PostfixSuggestionsScroll
 local send = frames.PostfixAutoSendButton
 local cancel = frames.PostfixAutoSendCancel
+local preselect = frames.PostfixPreselectMaterials
 local countBefore = #allFrames
 UI.Initialize()
 check(#allFrames == countBefore and #SendMailFrame.hooks.OnShow == 1 and #SendMailFrame.hooks.OnHide == 1,
@@ -140,6 +148,14 @@ UI.Refresh()
 local item1, item2, item3 = frames.PostfixSuggestionItem1, frames.PostfixSuggestionItem2, frames.PostfixSuggestionItem3
 local group1, group2 = frames.PostfixSuggestionGroup1, frames.PostfixSuggestionGroup2
 check(scanCalls == 1 and item1:IsShown() and item2:IsShown() and item3:IsShown(), "selected target shows every useful physical stack")
+check(not item1.check:IsShown() and not item2.check:IsShown() and not item3.check:IsShown()
+    and not send:IsEnabled() and not preselect:GetChecked(), "new senders start with an empty selection")
+group1:RunScript("OnClick")
+check(item1.check:IsShown() and item2.check:IsShown() and not item3.check:IsShown(),
+    "manual material group selection remains available without preselection")
+preselect:SetChecked(true)
+preselect:RunScript("OnClick")
+check(ns.db.mailSettings[ns.current.key].preselectMaterials == true, "preselection preference is saved for the sender")
 check(item1.check:IsShown() and item2.check:IsShown() and not item3.check:IsShown(), "materials start selected and disenchant gear starts unchecked")
 check(send:GetText() == "Auto senden (2)" and send:IsEnabled() and not cancel:IsShown(), "send button displays selected stack count")
 check(item1.count:GetText() == "20" and item3.count:GetText() == "", "grid displays stack counts without redundant single-item labels")
@@ -190,6 +206,11 @@ check(#starts == 1 and starts[1].contact == ns.selected and #starts[1].items == 
 check(starts[1].items[1] == cloth and starts[1].items[2] == gear, "unchecked material never enters the send queue")
 check(running and cancel:IsShown() and not send:IsEnabled(), "running queue replaces send availability with abort")
 check(not item1:IsEnabled() and not item3:IsEnabled() and not group1:IsEnabled(), "queue locks item and category choices")
+check(not preselect:IsEnabled(), "running queue locks the preselection setting")
+preselect:SetChecked(false)
+preselect:RunScript("OnClick")
+check(ns.db.mailSettings[ns.current.key].preselectMaterials == true and item3.check:IsShown(),
+    "programmatic setting clicks cannot change a running queue")
 item2:RunScript("OnClick")
 group1:RunScript("OnClick")
 send:RunScript("OnClick")
@@ -250,6 +271,18 @@ check(nativeHides == 1 and not panel:IsShown() and not running and #cancellation
     "switching to inbox closes the suggestions panel and cancels active sending while preserving native hooks")
 SendMailFrame:Show()
 check(nativeShows == 1 and panel:IsShown(), "returning to send tab automatically shows fresh suggestions")
+check(preselect:GetChecked(), "preselection preference survives reopening the mail dialog")
+preselect:SetChecked(false)
+preselect:RunScript("OnClick")
+check(not item1.check:IsShown() and not send:IsEnabled()
+    and ns.db.mailSettings[ns.current.key].preselectMaterials == false,
+    "disabling preselection immediately clears the current selection and saves false")
+ns.selected = { key = "93:other", name = "Other" }
+UI.Refresh()
+check(not item1.check:IsShown(), "recipient changes respect disabled preselection")
+cloth.count = 19
+UI.Refresh()
+check(not item1.check:IsShown(), "changed stacks remain unchecked with preselection disabled")
 local cancelledBefore = #cancellations
 UI.Hide()
 check(not panel:IsShown() and #cancellations == cancelledBefore, "public Hide leaves queue cancellation to the parent lifecycle")
