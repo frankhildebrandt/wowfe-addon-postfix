@@ -70,8 +70,18 @@ function M.NewDatabase(existing)
     if type(db.characters) ~= "table" then db.characters = {} end
     if type(db.socials) ~= "table" then db.socials = {} end
     if type(db.automations) ~= "table" then db.automations = {} end
+    if type(db.mailSettings) ~= "table" then db.mailSettings = {} end
     if db.version == 1 then db.hasLegacyIdentities = true end
     return db
+end
+
+function M.GetMailSettings(db, character)
+    if not db or not character or not character.key then return { preselectMaterials = false } end
+    if type(db.mailSettings) ~= "table" then db.mailSettings = {} end
+    if type(db.mailSettings[character.key]) ~= "table" then
+        db.mailSettings[character.key] = { preselectMaterials = false }
+    end
+    return db.mailSettings[character.key]
 end
 
 function M.SaveCharacter(db, character)
