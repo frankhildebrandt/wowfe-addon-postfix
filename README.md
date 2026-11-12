@@ -6,7 +6,7 @@ Zielclient: **WoW Forever 1.60.1, Interface `16001`, moderne API**. Keine zusät
 
 ## Installation
 
-1. Das Paket `dist/Postfix-0.3.0.zip` entpacken oder den Ordner `Postfix` aus diesem Projekt kopieren.
+1. Das Paket `dist/Postfix-0.3.1.zip` entpacken oder den Ordner `Postfix` aus diesem Projekt kopieren.
 2. Den Ordner im Add-on-Verzeichnis der Forever-Installation ablegen:
 
    ```text
@@ -37,7 +37,9 @@ Freunde und Gildenmitglieder bleiben zwischen Sitzungen gespeichert. Die Gildenl
 
 ## Automationen einrichten
 
-Mit `/postfix automation` oder **Automationen** in der Versandtasche das Einstellungsfenster öffnen. Die Einstellungen gelten jeweils für den aktuell eingeloggten **Absender** und bleiben nach Ausloggen oder `/reload` erhalten. Automatischer Versand und Händlerverkauf sind zunächst ausgeschaltet und lassen sich unabhängig voneinander aktivieren.
+Unter **Optionen → Add-ons → Postfix** befindet sich der vollständige Regeleditor mit Empfängersuche, Item-Auswahl und Händleroptionen. `/postfix settings`, `/postfix automation` und **Automationen** in der Versandtasche öffnen dieselbe Seite. Die Einstellungen gelten jeweils für den aktuell eingeloggten **Absender** und bleiben nach Ausloggen oder `/reload` erhalten. Automatischer Versand und Händlerverkauf sind zunächst ausgeschaltet und lassen sich unabhängig voneinander aktivieren.
+
+Änderungen an den globalen Schaltern werden sofort gespeichert. Einzelne Versandregeln werden mit **Regel speichern** übernommen. Die Seite passt sich an die verfügbare Breite an und lässt sich bei geringer Fensterhöhe scrollen. Das Öffnen der Optionen startet keinen Versand und keinen Verkauf.
 
 1. **Neue Regel** wählen und einen Empfänger aus eigenen Charakteren, Freunden oder Gilde auswählen. Die Suche berücksichtigt Namen und gespeicherte Berufe.
 2. Eine oder mehrere **ganze Gruppen** auswählen, etwa Stoffe, Kräuter oder Erze. Diese ausdrücklich konfigurierten Materialgruppen benötigen keinen gespeicherten Beruf des Empfängers. **Bekannte Rezepte** verwendet dessen tatsächlich eingelesene Rezeptzutaten.
@@ -86,6 +88,7 @@ Der manuelle Stapelversand startet durch einen Klick auf **Auto senden**. Aktivi
 | `/postfix scan` | Aktuell geöffneten eigenen Beruf erneut einlesen |
 | `/postfix status` | Anzahl gespeicherter Charaktere und Berufe sowie Client-Version anzeigen |
 | `/postfix automation` | Versandregeln und automatischen Händlerverkauf konfigurieren |
+| `/postfix settings` | Optionen → Add-ons → Postfix öffnen; auch `/postfix options` oder `/postfix optionen` |
 
 Die kontoweite SavedVariable heißt `PostfixDB`. WoW schreibt sie beim normalen Ausloggen oder bei `/reload` in `WTF/Account/<Account>/SavedVariables/Postfix.lua`. Daten werden lokal gespeichert. Zum vollständigen Zurücksetzen das Spiel schließen und diese Datei sowie gegebenenfalls `Postfix.lua.bak` entfernen.
 

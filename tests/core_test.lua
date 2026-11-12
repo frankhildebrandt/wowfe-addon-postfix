@@ -260,6 +260,19 @@ ns.AutomationUI = { Toggle = function() settingsOpened = settingsOpened + 1 end 
 SlashCmdList.POSTFIX("automation")
 SlashCmdList.POSTFIX("config")
 check(settingsOpened == 2, "Settings can be opened outside the mailbox")
+local nativeOpened, nativeRegistrationRetries = 0, 0
+ns.SettingsUI = {
+    Initialize = function() nativeRegistrationRetries = nativeRegistrationRetries + 1 end,
+    Open = function() nativeOpened = nativeOpened + 1; return true end,
+}
+SlashCmdList.POSTFIX("settings")
+check(nativeOpened == 1 and settingsOpened == 2, "Settings command opens native options instead of toggling the editor")
+fire("ADDON_LOADED", "Blizzard_Settings_Shared")
+check(nativeRegistrationRetries == 1, "Late loading Settings APIs retries native category registration")
+ns.SettingsUI.Open = function() return false end
+SlashCmdList.POSTFIX("options")
+check(settingsOpened == 3, "Missing native Settings retains the existing standalone fallback")
+ns.SettingsUI = nil
 fire("MAIL_SHOW")
 check(automationEvents[#automationEvents].event == "MAIL_SHOW" and automationEvents[#automationEvents].mailOpen,
     "Mailbox automation runs after the mailbox is initialized")

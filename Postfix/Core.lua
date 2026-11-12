@@ -284,6 +284,7 @@ local function initialize()
     ns.Bags.Initialize()
     ns.MailUI.Initialize()
     if ns.SuggestionsUI then ns.SuggestionsUI.Initialize() end
+    if ns.SettingsUI then ns.SettingsUI.Initialize() end
     updateStatus()
     captureFriends(false)
     requestSocial()
@@ -307,10 +308,12 @@ SlashCmdList.POSTFIX = function(input)
         say("Aktuell: " .. ns.Model.DisplayText(ns.current.name .. " · " .. ns.Model.DescribeProfessions(ns.current)))
     elseif command == "automation" or command == "automationen" or command == "config" then
         if ns.AutomationUI then ns.AutomationUI.Toggle() end
+    elseif command == "settings" or command == "options" or command == "optionen" then
+        if not (ns.SettingsUI and ns.SettingsUI.Open()) and ns.AutomationUI then ns.AutomationUI.Toggle() end
     else
         say("Am Briefkasten im Reiter „Post senden“ den Pfeil neben „An“ öffnen; nach Name oder Beruf suchen.")
         say("Jeden Twink einmal einloggen und die Berufsfenster öffnen. /postfix scan liest erneut ein; /postfix status zeigt gespeicherte Daten.")
-        say("/postfix automation öffnet Versandregeln und den automatischen Händlerverkauf.")
+        say("Optionen → Add-ons → Postfix: /postfix settings oder /postfix automation öffnet Versandregeln und Händlerverkauf.")
     end
 end
 
@@ -326,6 +329,7 @@ events:SetScript("OnEvent", function(_, event, arg1, ...)
         end
         if initialized then ns.MailUI.Initialize(); ns.Bags.Initialize() end
         if initialized and ns.SuggestionsUI then ns.SuggestionsUI.Initialize() end
+        if initialized and ns.SettingsUI then ns.SettingsUI.Initialize() end
         return
     end
     if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then initialize() end
