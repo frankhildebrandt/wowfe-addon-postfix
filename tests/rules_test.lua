@@ -1,0 +1,81 @@
+local ns = {}
+assert(loadfile("Postfix/Model.lua"))("Postfix", ns)
+assert(loadfile("Postfix/Rules.lua"))("Postfix", ns)
+local R, tests = ns.Rules, 0
+local function check(condition, message) tests = tests + 1; assert(condition, message) end
+local function contact(...)
+    local result = { professions = {}, recipes = {} }
+    for _, id in ipairs({ ... }) do
+        result.professions[#result.professions + 1] = { skillLineID = id, rank = 75, name = "Beruf " .. id }
+    end
+    return result
+end
+local function material(subclass, itemID)
+    return { itemID = itemID or 1000, classID = 7, subClassID = subclass, quality = 1 }
+end
+local function classify(target, item) local result = R.Classify(target, item); return result and result.id end
+check(classify(contact(197), material(5)) == "cloth", "Tailor sees cloth without recipe cache")
+check(classify(contact(165), material(6)) == "leather", "Leatherworker sees leather")
+check(classify(contact(171), material(9)) == "herbs", "Alchemist sees herbs")
+check(classify(contact(773), material(9)) == "herbs", "Inscription profession sees herbs")
+for _, id in ipairs({ 186, 164, 202, 755 }) do
+    check(classify(contact(id), material(7)) == "ore", "Metal and stone profession: " .. id)
+end
+check(classify(contact(333), material(12)) == "enchanting", "Enchanter sees enchanting materials")
+check(classify(contact(185), material(8)) == "cooking", "Cook sees ingredient subclass")
+check(classify(contact(129), material(5, 2589)) == "firstaid", "First Aid sees unprocessed linen cloth")
+check(classify(contact(129), material(5, 2996)) == nil, "First Aid does not see bolts of linen")
+check(classify(contact(197, 129), material(5, 2589)) == "cloth", "One material receives one deterministic profession group")
+check(classify(contact(202), material(1)) == "engineering", "Engineer sees parts")
+check(classify(contact(755), material(4)) == "jewelcrafting", "Jeweler sees jewelcrafting materials")
+check(classify(contact(773), material(16)) == "inscription", "Scribe sees inscription materials")
+check(classify(contact(197), material(6)) == nil, "Unrelated profession material is excluded")
+check(classify(contact(197), { itemID = 1000, classID = 4, subClassID = 1 }) == nil,
+    "Cloth equipment is not raw tailoring cloth")
+check(classify(contact(185), { itemID = 1000, classID = 0, subClassID = 5 }) == nil,
+    "All food is not assumed to be a cooking ingredient")
+local target = contact(197)
+target.recipes[197] = { reagents = { [1000] = true } }
+local known = R.Classify(target, material(5))
+check(known.id == "cloth" and known.defaultSelected and known.reason:find("gelernt", 1, true),
+    "Known recipe materials keep their thematic group and also explain recipe evidence")
+check(R.Classify(target, material(0)).id == "recipes", "Unmapped known ingredient receives recipe fallback group")
+check(R.Classify(contact(197), material(5)).defaultSelected, "Raw materials are selected by default")
+local enchanting = contact(333)
+local gear = {
+    itemID = 1001, classID = 4, subClassID = 1, equipLoc = "INVTYPE_CHEST",
+    quality = 2, itemLevel = 30, requiredLevel = 25, canDisenchant = true, disenchantSkill = 50,
+}
+local de = R.Classify(enchanting, gear)
+check(de.id == "disenchant" and de.defaultSelected == false, "Verified disenchantable gear always requires explicit selection")
+check(de.reason:find("50", 1, true) and de.reason:find("75", 1, true), "Disenchant reason shows required and target skill")
+enchanting.professions[1].rank = 49
+check(R.Classify(enchanting, gear) == nil, "Low-skill enchanter cannot receive over-skill disenchant gear")
+enchanting.professions[1].rank = 50
+check(classify(enchanting, gear) == "disenchant", "Exact required skill qualifies")
+enchanting.professions[1].rank = nil
+check(R.Classify(enchanting, gear) == nil, "Unknown recipient skill cannot verify disenchant capability")
+enchanting.professions[1].rank = 75
+gear.disenchantSkill = nil
+check(R.Classify(enchanting, gear) == nil, "Eligibility without required skill is insufficient")
+gear.disenchantSkill, gear.canDisenchant = 1, nil
+check(R.Classify(enchanting, gear) == nil, "Green gear is not automatically assumed disenchantable")
+gear.canDisenchant, gear.quality = true, 1
+check(R.Classify(enchanting, gear) == nil, "White gear excluded")
+gear.quality, gear.equipLoc = 2, "INVTYPE_BODY"
+check(R.Classify(enchanting, gear) == nil, "Shirts excluded")
+gear.equipLoc = "INVTYPE_TABARD"
+check(R.Classify(enchanting, gear) == nil, "Tabards excluded")
+gear.equipLoc, gear.subClassID = "INVTYPE_CHEST", 5
+check(R.Classify(enchanting, gear) == nil, "Cosmetic armor excluded")
+gear.subClassID, gear.classID, gear.equipLoc = 20, 2, "INVTYPE_2HWEAPON"
+check(R.Classify(enchanting, gear) == nil, "Fishing poles excluded")
+gear.classID, gear.subClassID = 4, 1
+gear.itemLevel = 0
+check(R.Classify(enchanting, gear) == nil, "Missing equipment item level excluded")
+gear.itemLevel = 30
+check(R.Classify(contact(197), gear) == nil, "Nonenchanter never receives disenchant gear")
+target.recipes[197].reagents[1001] = true
+check(R.Classify(target, gear).defaultSelected == false, "Equipment used by a known recipe is still never preselected")
+check(R.Classify(nil, material(5)) == nil and R.Classify(target, nil) == nil, "Missing target or item handled")
+print("Rules: " .. tests .. " assertions passed")

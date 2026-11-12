@@ -1,0 +1,353 @@
+local assertions = 0
+local function check(condition, message)
+    assertions = assertions + 1
+    assert(condition, message)
+end
+
+local function copy(value)
+    if type(value) ~= "table" then return value end
+    local result = {}
+    for key, child in pairs(value) do result[key] = copy(child) end
+    return result
+end
+
+local function fixture(size, options)
+    options = options or {}
+    local h = { now = 0, timers = {}, inventory = {}, attachments = {}, sent = {}, pending = false, submitAttempts = 0 }
+    local ns = { mailOpen = options.mailOpen ~= false }
+    h.ns = ns
+    assert(loadfile("Postfix/Model.lua"))("Postfix", ns)
+    ns.current = { name = "Sender Prime", realm = "Ruleset", realmID = 93, faction = "Horde" }
+    h.contact = { name = "Alva Silberschein", mailName = "Alva Silberschein", realm = "Ruleset", realmID = 93, faction = "Horde" }
+    h.contact.key = ns.Model.CharacterKey(h.contact.name, h.contact.realm, h.contact.realmID)
+    ns.selected = h.contact
+    ns.db = ns.Model.NewDatabase()
+    ns.db.characters[h.contact.key] = h.contact
+    h.items = {}
+    for slot = 1, size do
+        local record = {
+            key = "0:" .. slot, bagID = 0, slot = slot, itemID = 2000 + slot,
+            link = "item:" .. (2000 + slot) .. ":0:0", name = "Material " .. slot,
+            count = 20, quality = 1, guid = "Item-" .. slot, defaultSelected = true,
+        }
+        h.inventory[record.key], h.items[slot] = copy(record), copy(record)
+    end
+    ns.Inventory = { ReadSlot = function(contact, bagID, slot)
+        assert(contact.key == h.contact.key, "Revalidation uses captured target")
+        local item = h.inventory[bagID .. ":" .. slot]
+        if item and not item.unmailable then return copy(item), false end
+        return nil, false
+    end }
+    ns.Bags = { Refresh = function() end, Clear = function() end }
+    ns.MailUI = { Refresh = function() end, SetStatus = function(text) h.uiStatus = text end }
+    DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) h.chatStatus = text end }
+    ATTACHMENTS_MAX_SEND = 12
+    SendMailFrame = { sendMode = options.reply and "reply" or "send", IsShown = function() return options.sendTab ~= false end }
+    MailFrame = { IsShown = function() return ns.mailOpen end }
+    SendMailFrameLockSendMail = { IsShown = function() return options.refundLocked == true end }
+    local buttonHooks = {}
+    SendMailMailButton = {
+        Disable = function() h.nativeDisabled = true end,
+        Enable = function(self)
+            local changed = h.nativeDisabled
+            h.nativeDisabled = false
+            if changed then
+                for _, callback in ipairs(buttonHooks.OnEnable or {}) do callback(self) end
+            end
+        end,
+        IsEnabled = function() return not h.nativeDisabled end,
+        HookScript = function(_, script, callback)
+            buttonHooks[script] = buttonHooks[script] or {}
+            buttonHooks[script][#buttonHooks[script] + 1] = callback
+        end,
+    }
+    local function editbox(value)
+        return {
+            value = value,
+            GetText = function(self) return self.value end,
+            SetText = function(self, text)
+                self.value = text
+                if self == SendMailNameEditBox and ns.AutoSend then ns.AutoSend.RecipientEdited(text, false) end
+            end,
+            ClearFocus = function() end,
+            SetFocus = function() end,
+        }
+    end
+    SendMailNameEditBox = editbox(h.contact.name)
+    SendMailSubjectEditBox, SendMailBodyEditBox = editbox(options.subject or "Reviewed materials"), editbox("")
+    SendMailFrame_CanSend = function()
+        h.nativeCanSendCalls = (h.nativeCanSendCalls or 0) + 1
+        if #SendMailNameEditBox:GetText() > 0 and #SendMailSubjectEditBox:GetText() > 0 then
+            SendMailMailButton:Enable()
+        else
+            SendMailMailButton:Disable()
+        end
+    end
+    SendMailMoney = {}
+    MoneyInputFrame_GetCopper = function() return options.draftMoney or 0 end
+    MoneyInputFrame_ResetMoney = function() options.draftMoney = 0 end
+    GetSendMailMoney = function() return options.sendMoney or 0 end
+    GetSendMailCOD = function() return options.cod or 0 end
+    SetSendMailMoney = function(value) options.sendMoney = value end
+    SetSendMailCOD = function(value) options.cod = value end
+    GetMoney = function() return options.funds == nil and 100000 or options.funds end
+    GetTime = function() return h.now end
+    InCombatLockdown = function() return options.combat == true end
+    issecretvalue = function() return false end
+    C_Mail = { IsCommandPending = function() return h.pending or options.commandPending == true end }
+    C_Timer = { After = function(delay, callback)
+        h.timers[#h.timers + 1] = { at = h.now + delay, callback = callback }
+    end }
+    function h.advance(seconds)
+        local target, steps = h.now + seconds, 0
+        while true do
+            local earliest
+            for index, timer in ipairs(h.timers) do
+                if timer.at <= target and (not earliest or timer.at < h.timers[earliest].at) then earliest = index end
+            end
+            if not earliest then break end
+            local timer = table.remove(h.timers, earliest)
+            h.now = timer.at
+            timer.callback()
+            steps = steps + 1
+            assert(steps < 10000, "Timer queue must make progress")
+        end
+        h.now = target
+    end
+    if options.cursor then h.cursor = { itemID = 999, link = "item:999", count = 1 } end
+    GetCursorInfo = function() if h.cursor then return "item", h.cursor.itemID, h.cursor.link end end
+    CursorHasItem = function() return h.cursor ~= nil end
+    ClearCursor = function()
+        if h.cursor and h.cursor.key then h.inventory[h.cursor.key] = h.cursor end
+        h.cursor = nil
+    end
+    C_Container = {
+        PickupContainerItem = function(bagID, slot)
+            assert(not h.cursor, "Never overwrite an existing cursor item")
+            local key = bagID .. ":" .. slot
+            local item = h.inventory[key]
+            assert(item, "Only pick up a verified item")
+            h.cursor = copy(item)
+            h.inventory[key] = nil
+        end,
+        GetContainerItemInfo = function(bagID, slot)
+            local item = h.inventory[bagID .. ":" .. slot]
+            if item then return { itemID = item.itemID, stackCount = item.count, hyperlink = item.link, isLocked = false, isBound = false } end
+        end,
+    }
+    ClickSendMailItemButton = function(slot)
+        assert(h.cursor and not h.attachments[slot], "Attach only to the chosen empty mail slot")
+        local item = h.cursor
+        h.cursor = nil
+        C_Timer.After(0.01, function()
+            if options.dropAttachment then return end
+            h.attachments[slot] = item
+            ns.AutoSend.OnEvent("MAIL_SEND_INFO_UPDATE")
+        end)
+    end
+    HasSendMailItem = function(slot) return h.attachments[slot] ~= nil end
+    GetSendMailItem = function(slot)
+        local item = h.attachments[slot]
+        if item then return item.name, item.itemID, 134400, item.count, item.quality end
+    end
+    GetSendMailItemLink = function(slot) return h.attachments[slot] and h.attachments[slot].link end
+    GetSendMailPrice = function()
+        local count = 0
+        for _ in pairs(h.attachments) do count = count + 1 end
+        return count * 30
+    end
+    SendMail = function(name, subject, body)
+        h.submitAttempts = h.submitAttempts + 1
+        if options.sendBlocked then error("Simulated restricted send") end
+        assert(not h.pending, "No second send while server answer is pending")
+        h.sent[#h.sent + 1] = { name = name, subject = subject, body = body, attachments = copy(h.attachments) }
+        h.pending = true
+    end
+    if options.existingAttachment then h.attachments[1] = { name = "Unrelated", itemID = 999, count = 1, link = "item:999" } end
+    ns.SelectRecipient = function(contact) SendMailNameEditBox:SetText(contact.mailName or contact.name) end
+    assert(loadfile("Postfix/AutoSend.lua"))("Postfix", ns)
+    h.A = ns.AutoSend
+    function h.resetNative()
+        SendMailNameEditBox:SetText("")
+        SendMailSubjectEditBox:SetText("")
+        SendMailBodyEditBox:SetText("")
+    end
+    function h.succeed(resetBefore)
+        assert(h.pending, "A server success requires an outstanding send")
+        h.pending = false
+        h.attachments = {}
+        if resetBefore then h.resetNative() end
+        h.A.OnEvent("MAIL_SEND_SUCCESS")
+        if not resetBefore then h.resetNative() end
+    end
+    return h
+end
+
+local h = fixture(13)
+check(h.A.Start(h.contact, h.items), "Start a reviewed thirteen-stack queue")
+check(not SendMailMailButton:IsEnabled(), "Native Send button locks as soon as automatic attachment starts")
+SendMailMailButton:Enable()
+check(not SendMailMailButton:IsEnabled(), "Native draft updates cannot re-enable Send during an active queue")
+h.advance(2)
+check(#h.sent == 1 and #h.sent[1].attachments == 12, "First mail contains at most twelve verified stacks")
+check(h.sent[1].name == "Alva Silberschein" and h.A.IsRunning(), "Full recipient remains captured while waiting for server success")
+SendMailMailButton:Enable()
+check(not SendMailMailButton:IsEnabled(), "Manual concurrent Send remains locked while a request is in flight")
+h.A.OnEvent("MAIL_SUCCESS")
+h.A.OnEvent("MAIL_SEND_INFO_UPDATE")
+h.advance(1)
+check(#h.sent == 1, "Unrelated mail success and attachment updates cannot advance a sent batch")
+h.succeed(false)
+h.advance(2)
+check(#h.sent == 2 and #h.sent[2].attachments == 1, "Server success advances to the remaining single stack")
+check(h.sent[2].name == "Alva Silberschein", "Native recipient reset after success cannot change the captured target")
+h.succeed(true)
+h.advance(1)
+check(not h.A.IsRunning() and type(h.A.GetStatus()) == "string", "Final server success finishes with a status message")
+check((h.nativeCanSendCalls or 0) > 0, "Final confirmed success restores native draft validation")
+SendMailSubjectEditBox:SetText("Manual follow-up")
+SendMailFrame_CanSend()
+check(SendMailMailButton:IsEnabled(), "Native Send can be enabled for a valid manual draft after successful completion")
+h.A.OnEvent("MAIL_SEND_SUCCESS")
+h.advance(1)
+check(#h.sent == 2, "Duplicate success after completion never resends anything")
+
+h = fixture(13)
+assert(h.A.Start(h.contact, h.items))
+h.advance(2)
+h.pending = false
+h.A.OnEvent("MAIL_FAILED")
+h.advance(2)
+check(not h.A.IsRunning() and #h.sent == 1, "Server failure stops the queue before a second mail")
+check(SendMailMailButton:IsEnabled(), "Known server failure releases the native Send lock for manual review")
+
+h = fixture(13)
+assert(h.A.Start(h.contact, h.items))
+h.advance(120)
+check(not h.A.IsRunning() and #h.sent == 1, "Unanswered send timeout stops without retrying an uncertain mail")
+SendMailMailButton:Enable()
+check(not SendMailMailButton:IsEnabled(), "Timeout keeps native Send locked while delivery is uncertain")
+h.pending, h.attachments = false, {}
+check(not h.A.Start(h.contact, { h.items[13] }), "An explicit restart cannot bypass an unresolved delivery lock")
+h.A.OnEvent("MAIL_SEND_SUCCESS")
+h.advance(2)
+check(#h.sent == 1, "Late server response cannot restart a timed-out queue")
+SendMailMailButton:Enable()
+check(SendMailMailButton:IsEnabled(), "Late server acknowledgement releases the native lock without resuming the queue")
+
+h = fixture(13)
+assert(h.A.Start(h.contact, h.items))
+h.advance(2)
+h.A.RecipientEdited("Someone Else", true)
+h.succeed(true)
+h.advance(2)
+check(not h.A.IsRunning() and #h.sent == 1, "Recipient changes prevent all subsequent sends")
+
+h = fixture(2)
+assert(h.A.Start(h.contact, h.items))
+h.A.Cancel("User stopped before submission")
+check(not h.A.IsRunning() and SendMailMailButton:IsEnabled(), "Cancellation before submission immediately restores native Send")
+h.advance(2)
+check(#h.sent == 0, "A cancelled unsent queue never submits delayed attachments")
+
+h = fixture(13)
+assert(h.A.Start(h.contact, h.items))
+h.advance(120)
+h.ns.mailOpen = false
+h.A.OnEvent("MAIL_CLOSED")
+h.pending, h.attachments = false, {}
+SendMailMailButton:Enable()
+check(SendMailMailButton:IsEnabled(), "Closing mail releases an unresolved in-flight native lock")
+check(not h.A.Start(h.contact, { h.items[13] }), "Released flight lock still cannot send through a closed mailbox")
+h.ns.mailOpen = true
+check(h.A.Start(h.contact, { h.items[13] }), "A fresh reviewed queue may start after mail closure resolves the old lock")
+h.A.Cancel("Stop test")
+
+h = fixture(13)
+assert(h.A.Start(h.contact, h.items))
+h.advance(2)
+SendMailNameEditBox.value = "Another Recipient"
+h.A.RecipientEdited("Another Recipient", true)
+h.pending, h.attachments = false, {}
+h.A.OnEvent("MAIL_SEND_SUCCESS")
+h.advance(2)
+check(SendMailNameEditBox:GetText() == "Another Recipient", "A late success never overwrites the user's edited recipient with the old target")
+check(#h.sent == 1 and not h.A.IsRunning(), "Editing a submitted recipient stops every subsequent automatic mail")
+
+h = fixture(2)
+assert(h.A.Start(h.contact, h.items))
+h.inventory["0:2"].itemID = 9999
+h.advance(2)
+check(not h.A.IsRunning() and #h.sent == 0, "Sorting or changing a queued bag slot aborts before sending")
+
+for label, options in pairs({
+    attachments = { existingAttachment = true },
+    money = { sendMoney = 1 }, cod = { cod = 1 }, draft = { draftMoney = 1 },
+    cursor = { cursor = true }, reply = { reply = true },
+    closed = { mailOpen = false }, combat = { combat = true },
+    otherTab = { sendTab = false }, busy = { commandPending = true },
+}) do
+    h = fixture(1, options)
+    check(not h.A.Start(h.contact, h.items), "Refuse unsafe initial draft state: " .. label)
+    h.advance(2)
+    check(#h.sent == 0, "Refused state never sends: " .. label)
+end
+
+h = fixture(1, { funds = 0 })
+h.A.Start(h.contact, h.items)
+h.advance(2)
+check(not h.A.IsRunning() and #h.sent == 0, "Insufficient postage stops before sending")
+
+h = fixture(1)
+h.inventory["0:1"].count = 19
+h.A.Start(h.contact, h.items)
+h.advance(2)
+check(not h.A.IsRunning() and #h.sent == 0, "Changed stack quantity cannot silently alter the reviewed shipment")
+
+h = fixture(1)
+h.inventory["0:1"].guid = "Another-item"
+h.A.Start(h.contact, h.items)
+h.advance(2)
+check(not h.A.IsRunning() and #h.sent == 0, "Changed item GUID aborts even with identical item ID and stack count")
+
+h = fixture(1, { sendBlocked = true })
+h.A.Start(h.contact, h.items)
+h.advance(120)
+check(not h.A.IsRunning() and #h.sent == 0 and h.submitAttempts == 1, "A blocked send is reported once and never retried")
+
+h = fixture(1, { dropAttachment = true })
+assert(h.A.Start(h.contact, h.items))
+h.advance(120)
+check(not h.A.IsRunning() and #h.sent == 0, "Missing attachment confirmation times out without sending an empty mail")
+
+h = fixture(2)
+assert(h.A.Start(h.contact, h.items))
+h.advance(0.02)
+h.attachments[1].count = 19
+h.advance(2)
+check(not h.A.IsRunning() and #h.sent == 0, "An attachment quantity mismatch stops before submission")
+
+h = fixture(2)
+assert(h.A.Start(h.contact, h.items))
+h.advance(0.02)
+h.attachments[12] = { name = "Unreviewed", itemID = 999, count = 1, link = "item:999" }
+h.advance(2)
+check(not h.A.IsRunning() and #h.sent == 0, "Unreviewed attachments cannot join the automatic shipment")
+
+h = fixture(1)
+assert(h.A.Start(h.contact, h.items))
+SetSendMailMoney(10)
+h.A.OnEvent("SEND_MAIL_MONEY_CHANGED")
+h.advance(2)
+check(not h.A.IsRunning() and #h.sent == 0, "Attaching money during a run cancels before submission")
+
+h = fixture(13)
+assert(h.A.Start(h.contact, h.items))
+h.advance(2)
+check(h.A.RecipientEdited("", false), "Native empty reset while waiting for send is recognized")
+h.A.RecipientEdited("", true)
+h.succeed(false)
+h.advance(2)
+check(not h.A.IsRunning() and #h.sent == 1, "User clearing the recipient cancels despite native-reset allowance")
+
+print("Auto-send: " .. assertions .. " assertions passed")
