@@ -272,6 +272,12 @@ function UI.Initialize()
         end
     end)
     statusHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    local recipes = CreateFrame("Button", "PostfixRecipeButton", panel, "UIPanelButtonTemplate")
+    recipes:SetPoint("TOPLEFT", 17, -79)
+    recipes:SetSize(135, 24)
+    recipes:SetText("Rezeptpaket …")
+    recipes:SetScript("OnClick", function() if ns.RecipeUI then ns.RecipeUI.Toggle() end end)
+    hint:Hide()
     local configure = CreateFrame("Button", "PostfixAutomationButton", panel, "UIPanelButtonTemplate")
     configure:SetPoint("TOPRIGHT", -14, -10)
     configure:SetSize(104, 22)
@@ -318,6 +324,7 @@ end
 
 -- Parent calls this after recipient, bag, item-data, and queue state changes.
 function UI.Refresh()
+    if ns.RecipeUI then ns.RecipeUI.Refresh() end
     if not panel then UI.Initialize(); return end
     if refreshing then return end
     if not ns.mailOpen or not SendMailFrame:IsShown() then UI.Hide(); return end
