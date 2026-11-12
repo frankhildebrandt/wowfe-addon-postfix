@@ -1,6 +1,7 @@
 local ns = {}
 assert(loadfile("Postfix/Model.lua"))("Postfix", ns)
 assert(loadfile("Postfix/Professions.lua"))("Postfix", ns)
+assert(loadfile("Postfix/ChatRecipes.lua"))("Postfix", ns)
 local M = ns.Model
 local tests = 0
 local function check(condition, message)
@@ -43,8 +44,8 @@ C_Timer = { After = function(delay, callback)
     check(delay == 0.2, "Core updates are debounced")
     callbacks[#callbacks + 1] = callback
 end }
-local function fire(event, argument)
-    handler(nil, event, argument)
+local function fire(event, argument, ...)
+    handler(nil, event, argument, ...)
 end
 local function flush()
     local queued = callbacks
@@ -249,7 +250,7 @@ check(recipeReads == 2 and messages[#messages]:find("Kein eigener", 1, true), "E
 linked = false
 local beforeHelp = #messages
 SlashCmdList.POSTFIX("")
-check(#messages == beforeHelp + 3 and messages[#messages - 1]:find("/postfix status", 1, true), "Default slash command provides setup and usage")
+check(#messages == beforeHelp + 4 and messages[#messages - 2]:find("/postfix status", 1, true), "Default slash command provides setup and usage")
 check(messages[#messages]:find("/postfix automation", 1, true), "Help includes automation settings")
 local automationEvents, saleEvents, settingsOpened = {}, {}, 0
 ns.Automation = { OnEvent = function(event)
@@ -360,5 +361,16 @@ check(friendsRequested == requested, "Roster requests stay guarded while combat 
 combat = false
 fire("PLAYER_REGEN_ENABLED")
 check(friendsRequested > requested and bags.active, "Leaving combat requests fresh roster and refreshes selected recipient")
+
+local book = "|Htrade:Player-10-ABCD:2259:171|h[Alchemie]|h"
+check(registered.CHAT_MSG_CHANNEL and registered.CHAT_MSG_GUILD and registered.CHAT_MSG_WHISPER,
+    "Chat listeners registered at addon load")
+fire("CHAT_MSG_CHANNEL", book, "Chat Crafter", "", "", "", "", 0, 1, "Handel", 0, 2, "Player-10-ABCD")
+check(ns.db.recipeBooks[M.CharacterKey("Chat Crafter", ns.current.realm)], "Chat payload reaches global storage")
+flush()
+SlashCmdList.POSTFIX("REZEPTE Chat Crafter")
+check(messages[#messages]:find("|Htrade:", 1, true), "Recipe slash command emits clickable saved link")
+SlashCmdList.POSTFIX("rezepte NoSuchCrafter")
+check(messages[#messages]:find("Keine passenden", 1, true), "Empty recipe search reports no results")
 
 print("Core: " .. tests .. " assertions passed")
