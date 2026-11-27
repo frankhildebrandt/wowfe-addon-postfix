@@ -17,6 +17,14 @@ Zielclient: **WoW Forever 1.60.1, Interface `16001`, moderne API**. Keine zusät
 
 Die Datei `Postfix.toc` muss direkt im Ordner `AddOns/Postfix` liegen. Den verwendeten Spielordner bei Bedarf über Battle.net → Spieleinstellungen → „Im Explorer anzeigen“ bzw. „Im Finder anzeigen“ öffnen.
 
+Für die Entwicklung statt einer Kopie einen symbolischen Link auf den Projektordner anlegen, damit das Spiel immer den aktuellen Stand lädt (macOS):
+
+```sh
+ln -s "$PWD/Postfix" "<World of Warcraft>/_forever_/Interface/AddOns/Postfix"
+```
+
+Kann Postfix nach dem Einloggen den eigenen Charakter nicht eindeutig lesen, erscheint einmalig ein Hinweis im Chat und Postfix bleibt inaktiv. Liefert der Client keinen Realm-Namen und keine Realm-ID, liest Postfix die Realm-ID aus der Spieler-GUID.
+
 ## Einrichten und benutzen
 
 1. Jeden eigenen Charakter einmal mit aktiviertem Postfix einloggen. Name, Realm, Fraktion, Berufe und Berufsfortschritt werden automatisch kontoweit gespeichert.

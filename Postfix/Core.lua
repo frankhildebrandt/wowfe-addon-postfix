@@ -285,12 +285,26 @@ local function scanProfession(report)
     if report then say(message) end
 end
 
-local function initialize()
+local identityWarned = false
+
+-- Tells the player once that Postfix stays inactive; otherwise it fails silently.
+local function warnUnreadableIdentity()
+    if identityWarned then return end
+    identityWarned = true
+    say("Charakter konnte nicht eindeutig gelesen werden (Name, Realm, Klasse oder Fraktion). Postfix bleibt inaktiv; bitte /reload versuchen.")
+end
+
+-- Starts every feature once a verified character identity is available.
+-- Pass report = true at the last login event, when a missing identity is final.
+local function initialize(report)
     if initialized then return end
     PostfixDB = ns.Model.NewDatabase(PostfixDB)
     ns.db = PostfixDB
     captureCharacter()
-    if not ns.current then return end
+    if not ns.current then
+        if report then warnUnreadableIdentity() end
+        return
+    end
     initialized = true
     hookRecentRecipients()
     ns.mailOpen = false
@@ -375,7 +389,7 @@ events:SetScript("OnEvent", function(_, event, arg1, ...)
         if initialized and type(arg1) == "string" and arg1:match("^DataStore") then later("datastore", refreshSelection) end
         return
     end
-    if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then initialize() end
+    if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then initialize(event == "PLAYER_ENTERING_WORLD") end
     if not initialized then return end
     if ns.Altoholic and (event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD"
         or event == "SKILL_LINES_CHANGED" or event == "GET_ITEM_INFO_RECEIVED" or event:match("^TRADE_SKILL")) then
