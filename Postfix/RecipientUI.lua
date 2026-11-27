@@ -17,6 +17,15 @@ local function choose(contact)
     if SendMailSubjectEditBox then SendMailSubjectEditBox:SetFocus() end
 end
 
+-- Right click prints the stored chat recipe books; left click selects.
+local function onRowClick(contact, button)
+    if button == "RightButton" then
+        if contact and ns.ChatRecipes then ns.ChatRecipes.Show(contact) end
+        return
+    end
+    choose(contact)
+end
+
 local function highlight(index, reveal)
     active = math.max(1, math.min(index, #choices))
     for i, row in ipairs(choices) do row.selection:SetShown(i == active) end
@@ -40,7 +49,8 @@ local function makeRow(name)
     row.detail = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     row.detail:SetPoint("TOPLEFT", 6, -20); row.detail:SetPoint("TOPRIGHT", -6, -20)
     row.detail:SetJustifyH("LEFT"); row.detail:SetWordWrap(false)
-    row:SetScript("OnClick", function(self) choose(self.contact) end)
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetScript("OnClick", function(self, button) onRowClick(self.contact, button) end)
     return row
 end
 
@@ -73,7 +83,7 @@ function UI.Initialize()
     emptyText:SetPoint("TOPLEFT", 6, -8); emptyText:SetJustifyH("LEFT"); emptyText:SetWordWrap(true)
     local hint = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     hint:SetPoint("BOTTOMLEFT", 14, 8); hint:SetPoint("BOTTOMRIGHT", -14, 8)
-    hint:SetJustifyH("LEFT"); hint:SetText("Empfänger anklicken · Pfeiltasten + Enter")
+    hint:SetJustifyH("LEFT"); hint:SetText("Klick wählt · Rechtsklick zeigt Rezeptbücher · Pfeiltasten + Enter")
     panel:SetScript("OnHide", function() search:ClearFocus() end)
     return true
 end

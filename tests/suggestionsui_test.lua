@@ -66,6 +66,7 @@ for _, method in ipairs({ "SetAllPoints", "SetColorTexture", "SetTexCoord", "Set
     "SetFrameStrata", "SetFrameLevel", "EnableMouse", "SetBackdropColor", "EnableMouseWheel", "SetOwner" }) do
     Frame[method] = function() end
 end
+function Frame:RegisterForClicks(...) self.clicks = { ... } end
 function Frame:SetAutoFocus() end
 function Frame:SetMaxLetters() end
 function Frame:ClearFocus() end
@@ -368,4 +369,19 @@ check(frames.PostfixRecipientChoice1.contact == friend and not frames.PostfixRec
 recipientSearch:RunScript("OnEnterPressed")
 check(ns.selected == friend and shell.selectedTab == 2 and #starts == startsBeforeRecent,
     "Keyboard selection advances to Autoversand without sending mail")
+
+local shownBooks = {}
+ns.ChatRecipes = { Show = function(value) shownBooks[#shownBooks + 1] = value; return 1 end }
+ns.selected = nil
+recipientSearch:SetText("")
+local bookRow = frames.PostfixRecipientChoice2
+local registered = {}
+for _, button in ipairs(bookRow.clicks or {}) do registered[button] = true end
+check(registered.LeftButtonUp and registered.RightButtonUp, "Recipient rows accept right clicks")
+bookRow:RunScript("OnClick", "RightButton")
+check(#shownBooks == 1 and shownBooks[1] == friend and ns.selected == nil,
+    "Right click prints the stored recipe books without selecting the recipient")
+bookRow:RunScript("OnClick", "LeftButton")
+check(ns.selected == friend and #shownBooks == 1, "Left click still selects the recipient")
+ns.ChatRecipes = nil
 print("Suggestions UI: " .. checks .. " checks passed")
