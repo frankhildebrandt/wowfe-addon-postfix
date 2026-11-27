@@ -265,6 +265,7 @@ check(not P.Scan(nil), "No current character is handled")
 resetAPI()
 character = newCharacter()
 info[10].name = "Heiltrank"
+C_TradeSkillUI.GetRecipeLink = function(id) return "|cffffd100|Henchant:" .. id .. "|h[Heiltrank]|h|r" end
 schematics[10] = { reagentSlotSchematics = {
     { reagentType = 0, quantityRequired = 2, reagents = { { itemID = 2447 }, { itemID = 2448 } } },
     { reagentType = 1, quantityRequired = 1, reagents = { { itemID = 999 } } },
@@ -272,6 +273,7 @@ schematics[10] = { reagentSlotSchematics = {
 assert(P.Scan(character))
 local detail = character.recipes[171].details[10]
 check(detail.name == "Heiltrank" and detail.slots[1].quantity == 2, "Recipe name and exact amounts persist")
+check(detail.link == C_TradeSkillUI.GetRecipeLink(10), "Original recipe hyperlink persists for use on other characters")
 check(#detail.slots == 1 and #detail.slots[1].alternatives == 2 and not detail.unavailable, "Optional reagents excluded, alternatives preserved")
 C_TradeSkillUI.GetAllRecipeIDs = nil
 recipeIDs = { 13 }

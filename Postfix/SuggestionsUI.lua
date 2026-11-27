@@ -2,8 +2,8 @@ local _, ns = ...
 local UI = {}
 ns.SuggestionsUI = UI
 
-local WIDTH, COLUMNS, ITEM_SIZE, GAP = 340, 6, 42, 7
-local panel, title, target, professions, scroll, content, emptyText, totals, status, send, cancel
+local COLUMNS, ITEM_SIZE, GAP = 6, 42, 7
+local panel, target, professions, scroll, content, emptyText, totals, status, send, cancel
 local preselect
 local itemButtons, groupButtons = {}, {}
 local visibleItems, visibleGroups, choices = {}, {}, {}
@@ -187,53 +187,27 @@ local function MakeGroupButton(index)
 end
 
 local function SizePanel()
-    local anchor = MailFrame or SendMailFrame
-    local anchorHeight = anchor.GetHeight and anchor:GetHeight() or 0
-    local height = anchorHeight > 100 and math.max(390, math.min(520, anchorHeight - 12)) or 424
-    panel:SetHeight(height)
-    scroll:SetHeight(height - 244)
+    local height = ns.MailPanel.GetHeight()
+    scroll:SetHeight(height - 210)
 end
 
--- Lazily attaches a separate bag-style panel outside the native mail window.
+-- Both mail workflows share the native frame and its bottom tabs.
 function UI.Initialize()
     if panel then return true end
     if not SendMailFrame then return false end
-    local anchor = MailFrame or SendMailFrame
-    panel = CreateFrame("Frame", "PostfixSuggestionsPanel", SendMailFrame, "BackdropTemplate")
-    panel:SetSize(WIDTH, 424)
-    panel:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 8, -6)
-    panel:SetFrameStrata("HIGH")
-    panel:SetFrameLevel(SendMailFrame:GetFrameLevel() + 2)
-    panel:EnableMouse(true)
-    panel:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", tile = true, tileSize = 32,
-        edgeSize = 24, insets = { left = 6, right = 6, top = 6, bottom = 6 } })
-    panel:SetBackdropColor(0.28, 0.22, 0.12, 0.98)
-    panel:SetBackdropBorderColor(0.82, 0.69, 0.4, 1)
-    panel:Hide()
-
-    title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    title:SetPoint("TOPLEFT", 17, -16)
-    title:SetText("Postfix · Versandtasche")
+    panel = ns.MailPanel.CreatePage("PostfixSuggestionsPanel", 2)
     target = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    target:SetPoint("TOPLEFT", 17, -41)
-    target:SetPoint("TOPRIGHT", -17, -41)
+    target:SetPoint("TOPLEFT", 74, -34)
+    target:SetPoint("TOPRIGHT", -17, -34)
     target:SetJustifyH("LEFT")
     target:SetWordWrap(false)
     professions = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    professions:SetPoint("TOPLEFT", 17, -62)
-    professions:SetPoint("TOPRIGHT", -17, -62)
+    professions:SetPoint("TOPLEFT", 17, -68)
+    professions:SetPoint("TOPRIGHT", -128, -68)
     professions:SetJustifyH("LEFT")
     professions:SetWordWrap(false)
-    professions:SetTextColor(0.79, 0.73, 0.59)
-    local hint = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    hint:SetPoint("TOPLEFT", 17, -82)
-    hint:SetPoint("TOPRIGHT", -17, -82)
-    hint:SetJustifyH("LEFT")
-    hint:SetText("Häkchen wählen Stapel zum Versenden aus.\nAusrüstung einzeln auswählen.")
-
     preselect = CreateFrame("CheckButton", "PostfixPreselectMaterials", panel, "UICheckButtonTemplate")
-    preselect:SetPoint("TOPLEFT", 12, -106)
+    preselect:SetPoint("TOPLEFT", 12, -88)
     preselect:SetSize(24, 24)
     local preselectLabel = preselect:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     preselectLabel:SetPoint("LEFT", preselect, "RIGHT", 2, 0)
@@ -246,8 +220,8 @@ function UI.Initialize()
     end)
 
     scroll = CreateFrame("ScrollFrame", "PostfixSuggestionsScroll", panel, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 15, -137)
-    scroll:SetPoint("TOPRIGHT", -33, -137)
+    scroll:SetPoint("TOPLEFT", 15, -118)
+    scroll:SetPoint("TOPRIGHT", -33, -118)
     scroll:SetHeight(206)
     content = CreateFrame("Frame", "PostfixSuggestionsContent", scroll)
     content:SetSize(292, 206)
@@ -266,12 +240,12 @@ function UI.Initialize()
     emptyText:SetTextColor(0.82, 0.78, 0.65)
 
     totals = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    totals:SetPoint("BOTTOMLEFT", 17, 85)
-    totals:SetPoint("BOTTOMRIGHT", -17, 85)
+    totals:SetPoint("BOTTOMLEFT", 17, 73)
+    totals:SetPoint("BOTTOMRIGHT", -17, 73)
     totals:SetJustifyH("LEFT")
     status = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    status:SetPoint("BOTTOMLEFT", 17, 47)
-    status:SetPoint("BOTTOMRIGHT", -17, 47)
+    status:SetPoint("BOTTOMLEFT", 17, 32)
+    status:SetPoint("BOTTOMRIGHT", -17, 32)
     status:SetHeight(30)
     status:SetJustifyH("LEFT")
     status:SetJustifyV("TOP")
@@ -288,22 +262,16 @@ function UI.Initialize()
         end
     end)
     statusHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    local recipes = CreateFrame("Button", "PostfixRecipeButton", panel, "UIPanelButtonTemplate")
-    recipes:SetPoint("TOPLEFT", 17, -79)
-    recipes:SetSize(135, 24)
-    recipes:SetText("Rezeptpaket …")
-    recipes:SetScript("OnClick", function() if ns.RecipeUI then ns.RecipeUI.Toggle() end end)
-    hint:Hide()
     local configure = CreateFrame("Button", "PostfixAutomationButton", panel, "UIPanelButtonTemplate")
-    configure:SetPoint("TOPRIGHT", -14, -10)
+    configure:SetPoint("TOPRIGHT", -12, -64)
     configure:SetSize(104, 22)
     configure:SetText("Automationen")
     configure:SetScript("OnClick", function()
         if ns.AutomationUI then ns.AutomationUI.Toggle() end
     end)
     send = CreateFrame("Button", "PostfixAutoSendButton", panel, "UIPanelButtonTemplate")
-    send:SetPoint("BOTTOMLEFT", 15, 15)
-    send:SetSize(207, 26)
+    send:SetPoint("BOTTOMLEFT", 10, 4)
+    send:SetSize(230, 22)
     send:SetScript("OnClick", function()
         if IsRunning() or not ns.selected or not ns.AutoSend or not ns.AutoSend.Start then return end
         if ContactKey(ns.selected) ~= recipientKey then UI.Refresh(); return end
@@ -314,8 +282,8 @@ function UI.Initialize()
         UI.Refresh()
     end)
     cancel = CreateFrame("Button", "PostfixAutoSendCancel", panel, "UIPanelButtonTemplate")
-    cancel:SetPoint("BOTTOMRIGHT", -15, 15)
-    cancel:SetSize(94, 26)
+    cancel:SetPoint("BOTTOMRIGHT", -10, 4)
+    cancel:SetSize(94, 22)
     cancel:SetText("Abbrechen")
     cancel:SetScript("OnClick", function()
         if ns.Automation and ns.Automation.IsRunning() then
@@ -332,7 +300,6 @@ function UI.Initialize()
         if IsRunning() and ns.AutoSend.Cancel then ns.AutoSend.Cancel("Postfenster geschlossen.") end
         UI.Hide()
     end)
-    SendMailFrame:HookScript("OnShow", function() UI.Refresh() end)
     SizePanel()
     if ns.mailOpen and SendMailFrame:IsShown() then UI.Refresh() end
     return true
@@ -340,10 +307,17 @@ end
 
 -- Parent calls this after recipient, bag, item-data, and queue state changes.
 function UI.Refresh()
-    if ns.RecipeUI then ns.RecipeUI.Refresh() end
     if not panel then UI.Initialize(); return end
     if refreshing then return end
-    if not ns.mailOpen or not SendMailFrame:IsShown() then UI.Hide(); return end
+    if not ns.selected then choices, recipientKey, lastMessage = {}, nil, nil end
+    if not ns.MailPanel.Refresh() then return end
+    if ns.MailPanel.GetSelectedTab() == 1 then
+        if ns.RecipientUI then ns.RecipientUI.Refresh() end
+        return
+    elseif ns.MailPanel.GetSelectedTab() == 3 then
+        if ns.RecipeUI then ns.RecipeUI.Refresh() end
+        return
+    end
     refreshing = true
     SizePanel()
     panel:Show()
@@ -418,5 +392,5 @@ end
 
 -- Hiding alone never starts/stops a queue; Core owns mailbox lifecycle cancellation.
 function UI.Hide()
-    if panel then panel:Hide() end
+    ns.MailPanel.Hide()
 end

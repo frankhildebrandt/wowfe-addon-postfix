@@ -6,7 +6,7 @@ Zielclient: **WoW Forever 1.60.1, Interface `16001`, moderne API**. Keine zusät
 
 ## Installation
 
-1. Das Paket `dist/Postfix-0.4.0.zip` entpacken oder den Ordner `Postfix` aus diesem Projekt kopieren.
+1. Das Paket `dist/Postfix-0.5.0.zip` entpacken oder den Ordner `Postfix` aus diesem Projekt kopieren.
 2. Den Ordner im Add-on-Verzeichnis der Forever-Installation ablegen:
 
    ```text
@@ -23,11 +23,15 @@ Die Datei `Postfix.toc` muss direkt im Ordner `AddOns/Postfix` liegen. Den verwe
 2. Auf jedem Twink die einzelnen Berufsfenster öffnen und kurz geöffnet lassen. Postfix liest die gelernten Rezepte und deren Zutaten ein. Auch Kochen und Erste Hilfe werden erfasst, soweit der Client dafür Rezepte anbietet.
 3. Auf dem versendenden Charakter den Briefkasten und den Reiter **Post senden** öffnen.
 4. Den kleinen Pfeil rechts neben **An** anklicken. Die Reihenfolge ist **Eigene Charaktere → Freunde → Gilde → Rezeptbücher aus dem Chat**. Suche nach Namen oder Berufen; Pfeiltasten und Enter wählen den Empfänger aus. Direktes Tippen im Feld **An** filtert die Liste ebenfalls; die Tastaturauswahl steht im Suchfeld des Dropdowns zur Verfügung.
-5. Rechts neben dem Postfenster erscheint die **Postfix-Versandtasche**. Sie zeigt passende Gegenstände aus dem getragenen Inventar, gruppiert nach Stoffen, Leder, Kräutern, Erzen, Verzauberungsmaterial, weiteren Berufsgruppen und Entzaubern.
+5. Rechts neben dem Postfenster erscheint **Postfix** mit demselben nativen Fensterrahmen, Post-Icon und unteren Reitern wie das Spiel: **Empfänger → Autoversand → Rezeptpaket**. Ohne ausgewählten Empfänger ist **Empfänger** geöffnet; dort lassen sich die gespeicherten Charaktere nach Name oder Beruf durchsuchen und per Klick oder Pfeiltasten + Enter auswählen. Die beiden Versand-Reiter sind zunächst gesperrt. Nach der Auswahl wechselt Postfix automatisch zu **Autoversand**, deaktiviert **Empfänger** und gibt **Rezeptpaket** frei. Wenn das Feld **An** geleert wird oder keinem vollständigen gespeicherten Empfänger entspricht, ist die Empfängerauswahl wieder aktiv.
+
+   Im Reiter **Autoversand** zeigt die Versandtasche passende Gegenstände aus dem getragenen Inventar, gruppiert nach Stoffen, Leder, Kräutern, Erzen, Verzauberungsmaterial, weiteren Berufsgruppen und Entzaubern.
 6. Die Häkchen wählen ganze Stapel aus. Zunächst ist nichts ausgewählt. Mit **Materialien vorauswählen** in der Versandtasche kannst du die automatische Vorauswahl einschalten; diese Einstellung wird pro Absender gespeichert und gilt auch nach Empfängerwechsel und `/reload`. Umschalten setzt die aktuelle Auswahl zurück. Ein Klick auf einen Gegenstand oder eine Materialüberschrift wählt einzelne Stapel bzw. die gesamte Gruppe ab oder an. **Ausrüstung zum Entzaubern muss einzeln ausgewählt werden.** Der Tooltip erklärt die Zuordnung und zeigt den Gegenstand. Gespeicherte Versandregeln arbeiten unabhängig von dieser Vorauswahl.
 7. **Auto senden** verschickt die ausgewählten Stapel an den angezeigten Empfänger. Bei mehr als zwölf Stapeln entstehen mehrere Briefe. **Abbrechen** stoppt die weitere Warteschlange.
 
 In geöffneten Blizzard-Taschen erhalten dieselben passenden Gegenstände zusätzlich einen **goldenen Rahmen mit türkisfarbener Markierung**. Manuelles Anhängen und Versenden bleibt ebenfalls möglich.
+
+Ohne ausgewählten Empfänger zeigt der Reiter **Empfänger** zuerst die letzten fünf unterschiedlichen Empfänger erfolgreicher manueller Sendungen, danach die gruppierten Kontakte. Die Liste ist pro Absender gespeichert, der zuletzt verwendete Name steht oben. Ein Klick wählt den vollständigen Empfänger aus und verschickt noch keine Post. Auch bewusst per Klick gestartete Stapel- und Rezeptpakete zählen dazu; automatische Versandregeln werden ausgeschlossen. Die Erfassung beginnt, sobald Blizzard den Versand bestätigt.
 
 Doppelte Empfänger werden zusammengeführt. Die Auswahl zeigt Charaktere desselben Realms und, soweit bekannt, derselben Fraktion; der aktuelle Charakter wird ausgeblendet. Andere Twinks bleiben gespeichert, damit sie beim Einloggen auf ihrem Realm zur Verfügung stehen.
 
@@ -35,9 +39,23 @@ Forever-Charaktere werden mit **Vor- und Nachnamen** gespeichert und genauso in 
 
 Freunde und Gildenmitglieder bleiben zwischen Sitzungen gespeichert. Die Gildenliste enthält auch Offline-Mitglieder und wird mit der aktuellen Mitgliedschaft abgeglichen. Bei Battle.net-Freunden merkt sich Postfix bereits gesehene Forever-Charaktere; offline kann der Client bisher unbekannte Charaktere nicht liefern. BattleTags und reale Namen werden nicht gespeichert.
 
+## Altoholic / DataStore
+
+Postfix erkennt optional die DataStore-Module aus der offiziellen [Altoholic-Forever-Ausgabe](https://www.curseforge.com/wow/addons/altoholic/files/9171739) (getestete Schnittstellen: Altoholic 1.60.005, DataStore 2026.10.14). Die Integration ist automatisch aktiv, sobald DataStore, DataStore_Characters und DataStore_Crafts geladen sind. Altoholic und seine Bibliotheken werden separat installiert und sind nicht im Postfix-ZIP enthalten.
+
+Gespeicherte Twinks desselben DataStore-Accounts und Realms erscheinen unter **Eigene Charaktere**, einschließlich vollständiger Forever-Namen und Berufe mit Fertigkeit. Die vorhandene Fraktionsfilterung bleibt aktiv. Diese Empfänger lassen sich suchen, für Materialvorschläge und Taschenmarkierungen verwenden und in Versandregeln auswählen. Eigene Postfix-Scans haben Vorrang; fehlende Daten werden ergänzt. Die Integration schreibt weder in DataStore noch legt sie dauerhafte Kopien fremder Daten in Postfix an.
+
+Gelernte Rezepte aus DataStore erscheinen ebenfalls in der Rezeptliste. Die Forever-Ausgabe speichert dort Rezeptkenntnisse, aber keine vollständigen Zutatenmengen. Ohne eigenen Postfix-Scan bleibt ein solches Rezeptpaket gesperrt. Auf dem entsprechenden Twink die Berufsfenster mit aktiviertem Postfix öffnen, um Zutaten und Mengen zu erfassen. Materialgruppen wie **Stoffe für Schneiderei** funktionieren bereits mit den gespeicherten Berufen.
+
+Nach der Erstinstallation von Altoholic WoW vollständig beenden und neu starten. Jeden Twink einmal einloggen und die Berufsfenster öffnen, damit Altoholic und Postfix Daten erfassen können. `/postfix status` zeigt, ob DataStore geladen ist und wie viele Charakterdatensätze es auf dem aktuellen Realm liefert. Ohne Altoholic arbeitet Postfix weiterhin mit seinen eigenen Aufzeichnungen.
+
 ## Rezeptpakete versenden
 
-In der Versandtasche **Rezeptpaket …** öffnen. Die Liste zeigt die gespeicherten Rezepte des gewählten Empfängers mit Beruf; über das Suchfeld nach Beruf oder Rezept filtern. Zuerst auf dem Empfänger die Berufsfenster erneut öffnen, damit neben den bisherigen Materialhinweisen auch Rezeptnamen und Mengen gespeichert werden.
+Unten am Postfix-Fenster den Reiter **Rezeptpaket** auswählen. Die Liste gruppiert die gespeicherten Rezepte des gewählten Empfängers unter Berufsüberschriften mit Icon und Name; über das Suchfeld nach Beruf oder Rezept filtern. Die Rezeptnamen erscheinen als Original-Rezeptlinks und zeigen beim Darüberfahren den nativen Tooltip. Zuerst auf dem Empfänger die Berufsfenster erneut öffnen, damit neben den bisherigen Materialhinweisen auch Rezeptnamen und Mengen gespeichert werden.
+
+Bei fehlenden Zutaten zeigt die Vorschau die Gegenstandsnamen. Noch nicht geladene Namen werden automatisch angefordert; bis zur Antwort erscheint ein Ladehinweis, anschließend aktualisiert sich die Vorschau.
+
+Mit dem Reiter **Autoversand** kehrst du zur Versandtasche zurück. Die Itemauswahl und der Rezeptentwurf bleiben beim Tabwechsel erhalten. Ein Tabwechsel startet oder stoppt keinen Versand. Der Schließen-Knopf blendet das gemeinsame Zusatzfenster bis zum erneuten Öffnen von **Post versenden** aus. Beim Zurückkehren ist abhängig vom Empfängerfeld **Empfänger** oder **Autoversand** ausgewählt.
 
 1. Rezept auswählen und die Anzahl der **Herstellungen** eingeben. Diese Zahl bezeichnet Rezeptdurchläufe, auch wenn ein Durchlauf mehrere Gegenstände erzeugt.
 2. Optional Gold, Silber und Kupfer sowie einen zusätzlichen Auftrag oder Hinweis eintragen.
@@ -66,6 +84,8 @@ Unter **Optionen → Add-ons → Postfix** befindet sich der vollständige Regel
 4. **Regel speichern** wählen und **Beim Öffnen des Briefkastens automatisch senden** aktivieren. Vorhandene Regeln links auswählen, bearbeiten, einzeln deaktivieren oder löschen.
 
 Beim nächsten Öffnen des Briefkastens wechselt Postfix bei passenden Items selbst zu **Post senden** und arbeitet die aktiven Regeln in ihrer angezeigten Reihenfolge ab. Bei Überschneidungen gewinnt die erste passende Regel; derselbe Stapel wird nur einmal eingeplant. Ein Empfängerwechsel erfolgt erst nach bestätigtem Abschluss des vorherigen Versands. **Abbrechen** in der Versandtasche oder **Versand stoppen** in den Einstellungen beendet die restliche Automation.
+
+Der Start der Regelprüfung und ein Ergebnis ohne passende Items erscheinen im Chat. Laufzeitfehler während der zeitversetzten Prüfung stoppen die Automation mit einer Fehlermeldung. `/postfix status` zeigt zusätzlich den Autoversand-Schalter, die Zahl aktiver Regeln und den letzten Automationsstatus.
 
 Ein vorhandener Briefentwurf, Geld/Nachnahme oder ein belegter Mauszeiger verhindert den automatischen Start. Gebundene Items, Questgegenstände und Teile gespeicherter Ausrüstungssets bleiben ausgeschlossen. Schließen des Briefkastens, Kampf, Änderungen an Regeln oder Empfänger sowie Versandfehler stoppen den Ablauf. Ein bereits an den Server übergebener Brief kann noch zugestellt werden; ein unbestätigter Versand wird nicht automatisch wiederholt. Pro Briefkastenbesuch läuft die Automation einmal; neu erhaltene Items werden beim nächsten Öffnen berücksichtigt. Normales Porto wird vom Absender bezahlt.
 

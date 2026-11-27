@@ -33,4 +33,23 @@ recipe.unavailable = "Unbekannt"
 check(not P.Plan(contact, entry, 1, 0), "Incomplete schematics cannot be sent")
 check(P.Money("1", "23", "45") == 12345 and P.Money("", "", "") == 0, "Optional amount uses copper precision")
 check(not P.Money("-1", "", "") and not P.Money("1.5", "", "") and not P.Money("", "100", ""), "Reject negative fractional and overflowing amounts")
+recipe.unavailable = nil
+pending = false
+items = {}
+local loaded, requests = false, 0
+C_Item = {
+    GetItemInfo = function(id) if loaded then return id == 1 and "Friedensblume" or "Silberblatt" end end,
+    RequestLoadItemDataByID = function() requests = requests + 1 end,
+}
+plan = P.Plan(contact, entry, 1, 0)
+check(table.concat(plan.lines, " "):find("Gegenstandsname wird geladen", 1, true)
+    and not table.concat(plan.lines, " "):find("Item 1", 1, true), "Uncached missing ingredients show a loading label rather than numeric item placeholders")
+local requested = requests
+P.Plan(contact, entry, 1, 0)
+check(requested > 0 and requests == requested, "Missing item names are requested asynchronously once per ID")
+loaded = true
+plan = P.Plan(contact, entry, 1, 0)
+check(table.concat(plan.lines, " "):find("Friedensblume", 1, true)
+    and table.concat(plan.lines, " "):find("Silberblatt", 1, true), "Resolved names replace loading placeholders for every alternative")
+check(P.RecipeLink(recipe):find("|Henchant:42", 1, true), "Old recipe snapshots receive a native crafting link from their existing recipe ID")
 print("Recipe packages: " .. n .. " assertions passed")

@@ -1,4 +1,12 @@
 local ns = {}
+SendMail = function() end
+local sendHooks = 0
+hooksecurefunc = function(name, callback)
+    assert(name == "SendMail")
+    sendHooks = sendHooks + 1
+    local original = _G[name]
+    _G[name] = function(...) original(...); callback(...) end
+end
 assert(loadfile("Postfix/Model.lua"))("Postfix", ns)
 assert(loadfile("Postfix/Professions.lua"))("Postfix", ns)
 assert(loadfile("Postfix/ChatRecipes.lua"))("Postfix", ns)
@@ -386,4 +394,22 @@ check(messages[#messages]:find("|Htrade:", 1, true), "Recipe slash command emits
 SlashCmdList.POSTFIX("rezepte NoSuchCrafter")
 check(messages[#messages]:find("Keine passenden", 1, true), "Empty recipe search reports no results")
 
+check(sendHooks == 1, "Mail submission history hook is installed only once")
+SendMail("Manual Fullname", "Subject", "")
+check(#M.GetRecentRecipients(ns.db, ns.current) == 0, "Submission alone never records a recipient")
+SendMailNameEditBox:SetText("")
+fire("MAIL_SEND_SUCCESS")
+check(M.GetRecentRecipients(ns.db, ns.current)[1].name == "Manual Fullname", "Server success records actual submitted address even after native address reset")
+SendMail("Failed Recipient", "Subject", "")
+fire("MAIL_FAILED")
+fire("MAIL_SEND_SUCCESS")
+check(#M.GetRecentRecipients(ns.db, ns.current) == 1, "Failed or unrelated confirmations never create recent recipients")
+ns.Automation.IsRunning = function() return true end
+SendMail("Automated Recipient", "Subject", "")
+ns.Automation.IsRunning = function() return false end
+fire("MAIL_SEND_SUCCESS")
+check(#M.GetRecentRecipients(ns.db, ns.current) == 1, "Automatic rule recipients are excluded using submission-time state")
+SendMail("Clicked Auto Send", "Subject", "")
+fire("MAIL_SEND_SUCCESS")
+check(M.GetRecentRecipients(ns.db, ns.current)[1].name == "Clicked Auto Send", "Explicit manual stack sends are eligible when no automation runs")
 print("Core: " .. tests .. " assertions passed")

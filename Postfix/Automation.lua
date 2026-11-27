@@ -150,7 +150,10 @@ end
 
 local function later(current, callback)
     C_Timer.After(0.2, function()
-        if session == current then callback(current) end
+        if session == current then
+            local ok, message = pcall(callback, current)
+            if not ok then A.Cancel("Fehler beim automatischen Versand: " .. tostring(message)) end
+        end
     end)
 end
 
@@ -193,9 +196,10 @@ prepare = function(current)
         A.Cancel("Vorhandener Briefentwurf, belegter Mauszeiger oder laufender Versand; Automation übersprungen.")
         return
     end
-    local contacts, jobs, claimed, pending = recipients(), {}, {}, false
+    local contacts, jobs, claimed, pending, activeRules = recipients(), {}, {}, false, 0
     for _, rule in ipairs(A.GetSettings().rules) do
         if rule.enabled then
+            activeRules = activeRules + 1
             local contact = contacts[rule.recipientKey]
             if not contact then A.Cancel("Ein Regelempfänger ist nicht verfügbar; bitte die Regeln prüfen."); return end
             local scan, items = ns.Inventory.Scan(contact, rule), {}
@@ -219,7 +223,8 @@ prepare = function(current)
     end
     if #jobs == 0 then
         session = nil
-        setStatus("Keine passenden Items für aktive Versandregeln.")
+        setStatus(activeRules == 0 and "Keine aktiven Versandregeln für diesen Absender."
+            or ("Keine versendbaren Items für " .. activeRules .. " aktive Versandregeln gefunden."), true)
         return
     end
     -- Native mailbox opening selects Inbox first; switch only after it has settled.
@@ -243,7 +248,7 @@ function A.OnEvent(event)
         if not A.GetSettings().enabled then return end
         if not ns.AutoSend or not ns.Inventory or not C_Timer or not GetTime then return end
         session = { deadline = GetTime() + 5 }
-        setStatus("Versandregeln werden geprüft …")
+        setStatus("Versandregeln für " .. ns.current.name .. " werden geprüft …", true)
         later(session, prepare)
     end
 end

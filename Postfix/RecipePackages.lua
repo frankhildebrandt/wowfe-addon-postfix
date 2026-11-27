@@ -1,6 +1,32 @@
 local _, ns = ...
 local P = {}
 ns.RecipePackages = P
+local requestedNames = {}
+
+function P.RecipeLink(recipe)
+    if type(recipe.link) == "string" and recipe.link:find("|H", 1, true) then return recipe.link end
+    if C_TradeSkillUI and C_TradeSkillUI.GetRecipeLink then
+        local ok, link = pcall(C_TradeSkillUI.GetRecipeLink, recipe.recipeID)
+        if ok and type(link) == "string" and link:find("|H", 1, true) then return link end
+    end
+    -- Recipe IDs are crafting spell IDs; old snapshots can use the native
+    -- enchant hyperlink until the recipient's next profession scan.
+    return "|cffffd100|Henchant:" .. recipe.recipeID .. "|h["
+        .. tostring(recipe.name):gsub("|", "||") .. "]|h|r"
+end
+
+local function itemName(id, inventoryNames)
+    if inventoryNames[id] then return inventoryNames[id] end
+    if C_Item and C_Item.GetItemInfo then
+        local ok, name = pcall(C_Item.GetItemInfo, id)
+        if ok and type(name) == "string" and name ~= "" then return name end
+    end
+    if not requestedNames[id] and C_Item and C_Item.RequestLoadItemDataByID then
+        requestedNames[id] = true
+        pcall(C_Item.RequestLoadItemDataByID, id)
+    end
+    return "Gegenstandsname wird geladen …"
+end
 
 local function shortText(value, limit)
     local result, count = {}, 0
@@ -20,11 +46,16 @@ function P.List(contact, query)
         for _, recipe in pairs(snapshot and snapshot.details or {}) do
             local label = (profession.name or "Beruf") .. " · " .. recipe.name
             if label:lower():find(query, 1, true) then
-                result[#result + 1] = { recipe = recipe, label = label, profession = profession.name }
+                result[#result + 1] = { recipe = recipe, label = label, profession = profession.name or "Beruf",
+                    professionID = profession.skillLineID,
+                    professionIcon = profession.icon or "Interface\\Icons\\INV_Misc_Book_09",
+                    link = P.RecipeLink(recipe) }
             end
         end
     end
     table.sort(result, function(a, b)
+        if a.profession ~= b.profession then return a.profession < b.profession end
+        if a.professionID ~= b.professionID then return (a.professionID or 0) < (b.professionID or 0) end
         if a.label == b.label then return a.recipe.recipeID < b.recipe.recipeID end
         return a.label < b.label
     end)
@@ -123,7 +154,7 @@ function P.Plan(contact, entry, crafts, money, note)
     for index, demand in ipairs(demands) do
         if demand.capacity > 0 then
             local alternatives = {}
-            for _, id in ipairs(recipe.slots[index].alternatives) do alternatives[#alternatives + 1] = names[id] or ("Item " .. id) end
+            for _, id in ipairs(recipe.slots[index].alternatives) do alternatives[#alternatives + 1] = itemName(id, names) end
             plan.lines[#plan.lines + 1] = "Fehlt: " .. demand.capacity .. "x " .. table.concat(alternatives, " / ")
         end
     end

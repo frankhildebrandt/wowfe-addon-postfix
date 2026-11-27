@@ -118,6 +118,10 @@ end
 -- Store the complete bill of materials separately from broad profession hints.
 local function recipeDetails(id, info, schematic, profession)
     local recipe = { recipeID = id, name = info.name or schematic.name or ("Rezept " .. id), slots = {} }
+    if C_TradeSkillUI.GetRecipeLink then
+        local ok, link = pcall(C_TradeSkillUI.GetRecipeLink, id)
+        if ok and type(link) == "string" then recipe.link = link end
+    end
     local basic = Enum and Enum.CraftingReagentType and Enum.CraftingReagentType.Basic or 0
     for _, slot in ipairs(schematic.reagentSlotSchematics) do
         if slot.reagentType == nil or slot.reagentType == basic then

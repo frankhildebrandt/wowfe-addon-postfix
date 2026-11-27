@@ -44,7 +44,7 @@ function Frame:SetWidth(width) self.width = width end
 function Frame:SetHeight(height) self.height = height end
 function Frame:GetWidth() return self.width end
 function Frame:GetHeight() return self.height end
-function Frame:SetText(value) self.text = value end
+function Frame:SetText(value) self.text = value; self:RunScript("OnTextChanged") end
 function Frame:GetText() return self.text end
 function Frame:SetChecked(value) self.checked = value end
 function Frame:GetChecked() return self.checked end
@@ -66,7 +66,27 @@ for _, method in ipairs({ "SetAllPoints", "SetColorTexture", "SetTexCoord", "Set
     "SetFrameStrata", "SetFrameLevel", "EnableMouse", "SetBackdropColor", "EnableMouseWheel", "SetOwner" }) do
     Frame[method] = function() end
 end
-function CreateFrame(_, name, parent) return NewFrame(name, parent) end
+function Frame:SetAutoFocus() end
+function Frame:SetMaxLetters() end
+function Frame:ClearFocus() end
+function Frame:SetID(value) self.id = value end
+function Frame:GetID() return self.id end
+function Frame:SetTitle(value) self.title = value end
+function Frame:SetPortraitToAsset(value) self.portrait = value end
+function CreateFrame(_, name, parent, template)
+    local frame = NewFrame(name, parent)
+    frame.template = template
+    if template == "ButtonFrameTemplate" then
+        frame.CloseButton = NewFrame(name .. "CloseButton", frame)
+    end
+    return frame
+end
+function PanelTemplates_SetNumTabs(frame, count) frame.numTabs = count end
+function PanelTemplates_SetTab(frame, index)
+    frame.selectedTab = index
+    for id, tab in ipairs(frame.Tabs) do tab:SetEnabled(not tab.isDisabled and id ~= index) end
+end
+function PanelTemplates_TabResize(tab) tab:SetWidth(110) end
 GameTooltip = NewFrame("GameTooltip")
 ITEM_QUALITY_COLORS = { [2] = { r = 0.12, g = 1, b = 0 } }
 RAID_CLASS_COLORS = { MAGE = { r = 0.2, g = 0.7, b = 1 } }
@@ -116,6 +136,8 @@ local modelNS = {}
 assert(loadfile("Postfix/Model.lua"))("Postfix", modelNS)
 ns.Model.GetMailSettings = modelNS.Model.GetMailSettings
 ns.Inventory.Scan = function(value) assert(value == ns.selected); scanCalls = scanCalls + 1; return scanResult end
+assert(loadfile("Postfix/MailPanel.lua"))("Postfix", ns)
+assert(loadfile("Postfix/RecipientUI.lua"))("Postfix", ns)
 assert(loadfile("Postfix/SuggestionsUI.lua"))("Postfix", ns)
 local UI = ns.SuggestionsUI
 check(UI.Initialize() == false, "wait for the native send-mail frame")
@@ -133,18 +155,30 @@ local cancel = frames.PostfixAutoSendCancel
 local preselect = frames.PostfixPreselectMaterials
 local countBefore = #allFrames
 UI.Initialize()
-check(#allFrames == countBefore and #SendMailFrame.hooks.OnShow == 1 and #SendMailFrame.hooks.OnHide == 1,
+check(#allFrames == countBefore and #SendMailFrame.hooks.OnShow == 1 and #SendMailFrame.hooks.OnHide == 2,
     "initialization creates no duplicate frames or native hooks")
-check(panel.parent == SendMailFrame and panel.point[2] == MailFrame and panel.point[3] == "TOPRIGHT",
+local shell = frames.PostfixMailPanel
+check(panel.parent == shell and shell.parent == SendMailFrame and shell.point[2] == MailFrame and shell.point[3] == "TOPRIGHT",
     "panel is anchored outside the complete mail frame rather than over mail controls")
-check(panel.backdrop.edgeFile == "Interface\\DialogFrame\\UI-DialogBox-Border", "panel uses the native themed frame border")
+check(shell.template == "ButtonFrameTemplate" and shell.portrait == "Interface\\MailFrame\\Mail-Icon",
+    "Shared panel uses the mail window's original frame and portrait")
 check(not panel:IsShown() and scanCalls == 0, "closed mailbox never scans inventory or shows panel")
 
 ns.mailOpen = true
 UI.Refresh()
-check(panel:IsShown() and not send:IsEnabled() and scanCalls == 0, "open send tab shows an empty disabled panel before recipient selection")
+local recipientPanel = frames.PostfixRecipientPanel
+check(recipientPanel:IsShown() and not panel:IsShown() and scanCalls == 0
+    and shell.selectedTab == 1 and shell.Tabs[2].isDisabled and shell.Tabs[3].isDisabled,
+    "Without a recipient the recipient page is active and both shipping tabs are disabled")
+ns.MailPanel.SelectTab(2); ns.MailPanel.SelectTab(3)
+check(shell.selectedTab == 1 and recipientPanel:IsShown(), "Disabled shipping tabs cannot be selected even programmatically")
 ns.selected = contact
 UI.Refresh()
+check(shell.selectedTab == 2 and shell.Tabs[1].isDisabled and not shell.Tabs[1]:IsEnabled()
+    and not shell.Tabs[3].isDisabled and not recipientPanel:IsShown(),
+    "Selecting a recipient automatically opens Autoversand and disables the recipient tab")
+ns.MailPanel.SelectTab(1)
+check(shell.selectedTab == 2 and panel:IsShown(), "The recipient tab stays inactive while a recipient is selected")
 local item1, item2, item3 = frames.PostfixSuggestionItem1, frames.PostfixSuggestionItem2, frames.PostfixSuggestionItem3
 local group1, group2 = frames.PostfixSuggestionGroup1, frames.PostfixSuggestionGroup2
 check(scanCalls == 1 and item1:IsShown() and item2:IsShown() and item3:IsShown(), "selected target shows every useful physical stack")
@@ -259,7 +293,10 @@ UI.Refresh()
 check(ContainsText(panel, "noch keine Berufe bekannt"), "unscanned targets explain their missing profession data")
 ns.selected = nil
 UI.Refresh()
-check(ContainsText(panel, "Wähle zuerst einen vollständigen Empfänger"), "cleared recipient removes old items and requests a complete target")
+check(ContainsText(recipientPanel, "Wähle zuerst einen vollständigen Empfänger")
+    and recipientPanel:IsShown() and shell.selectedTab == 1 and not shell.Tabs[1].isDisabled
+    and shell.Tabs[2].isDisabled and shell.Tabs[3].isDisabled,
+    "Clearing the recipient returns to recipient selection and disables shipping tabs")
 
 ns.selected = contact
 scanResult = { groups = { { id = "cloth", label = "Stoffe", items = { cloth } } }, totalStacks = 1, totalItems = 20 }
@@ -290,4 +327,45 @@ ns.mailOpen = false
 UI.Refresh()
 check(not panel:IsShown(), "closed mailbox never reopens the suggestions panel")
 
+local recent = {}
+for index = 1, 5 do recent[index] = { key = "recent" .. index, name = "Recent Fullname " .. index } end
+ns.Model.GetRecentRecipients = function() return recent end
+local selectedRecent
+ns.SelectRecipient = function(value) selectedRecent = value; ns.selected = value; UI.Refresh() end
+ns.mailOpen, ns.selected = true, nil
+UI.Refresh()
+check(frames.PostfixRecentRecipient1:IsShown() and frames.PostfixRecentRecipient5:IsShown()
+    and frames.PostfixRecentRecipient1.label:GetText() == "Recent Fullname 1", "Recipient tab displays the five newest manual recipients in order")
+local startsBeforeRecent = #starts
+frames.PostfixRecentRecipient3:RunScript("OnClick")
+check(selectedRecent == recent[3] and #starts == startsBeforeRecent
+    and shell.selectedTab == 2 and shell.Tabs[1].isDisabled,
+    "Recent recipient click selects the full contact and advances to Autoversand without sending mail")
+check(not frames.PostfixRecentRecipient1:IsShown(), "Selecting a recipient removes history rows from the item view")
+ns.selected = nil
+recent = { recent[1] }
+UI.Refresh()
+check(frames.PostfixRecentRecipient1:IsShown() and not frames.PostfixRecentRecipient2:IsShown(), "Shrinking history hides old pooled rows")
+recent = {}
+UI.Refresh()
+check(not frames.PostfixRecentRecipient1:IsShown() and ContainsText(recipientPanel, "Wähle zuerst"), "No recorded mail keeps the original empty-state hint")
+local friend = { key = "friend", name = "Freund Silberwind", professions = {} }
+ns.Model.BuildGroups = function(_, _, query)
+    if query == "silber" then return { { id = "friends", label = "Freunde", contacts = { friend } } } end
+    return {
+        { id = "own", label = "Eigene Charaktere", contacts = { contact } },
+        { id = "friends", label = "Freunde", contacts = { friend } },
+    }
+end
+UI.Refresh()
+check(ContainsText(recipientPanel, "Eigene Charaktere") and ContainsText(recipientPanel, "Freunde")
+    and frames.PostfixRecipientChoice1.contact == contact and frames.PostfixRecipientChoice2.contact == friend,
+    "Recipient page renders the same grouped address book as the native An dropdown")
+local recipientSearch = frames.PostfixRecipientTabSearch
+recipientSearch:SetText("silber")
+check(frames.PostfixRecipientChoice1.contact == friend and not frames.PostfixRecipientChoice2:IsShown(),
+    "Recipient search filters grouped contacts and hides old pooled rows")
+recipientSearch:RunScript("OnEnterPressed")
+check(ns.selected == friend and shell.selectedTab == 2 and #starts == startsBeforeRecent,
+    "Keyboard selection advances to Autoversand without sending mail")
 print("Suggestions UI: " .. checks .. " checks passed")

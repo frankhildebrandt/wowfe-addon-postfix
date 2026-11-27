@@ -338,6 +338,16 @@ for _, state in ipairs({ "empty", "unmatched", "disabled" }) do
     h.advance(1)
     check(#h.starts == 0 and not h.A.IsRunning() and not h.tabClicks,
         "No unnecessary tab changes or sends for " .. state .. " rules")
+    check(#h.messages >= 2 and h.messages[1]:find("werden geprüft", 1, true)
+        and h.messages[#h.messages]:find(state == "unmatched" and "Keine versendbaren Items" or "Keine aktiven Versandregeln", 1, true),
+        "Start and non-sending outcome are visible in chat for " .. state .. " rules")
 end
+
+h = fixture()
+h.rule(); h.A.SetEnabled(true)
+h.scan = function() error("unreadable inventory") end
+h.open(); h.advance(1)
+check(not h.A.IsRunning() and #h.starts == 0 and h.messages[#h.messages]:find("unreadable inventory", 1, true),
+    "A runtime failure reports its cause and clears the automation session without sending")
 
 print("Automation: " .. assertions .. " assertions passed")
