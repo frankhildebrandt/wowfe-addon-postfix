@@ -132,6 +132,22 @@ GetRealmID = nil
 check(P.ReadCharacter().realmID == nil, "Optional realm-ID API can be absent")
 GetRealmName = function() return "" end
 check(P.ReadCharacter() == nil, "Missing both realm label and numeric scope cannot create an identity")
+-- Forever build 71139 returns an empty realm label and no realm ID at login.
+UnitGUID = function(unit) return unit == "player" and "Player-6939-02A4A45B" or nil end
+character = P.ReadCharacter()
+check(character and character.realmID == 6939 and character.realm == "6939",
+    "Player GUID supplies the numeric scope when the realm APIs are empty")
+GetRealmID = function() return 0 end
+check(P.ReadCharacter().realmID == 6939, "Invalid realm ID falls back to the player GUID")
+GetRealmID = function() return "6939" end
+check(P.ReadCharacter().realmID == 6939, "Numeric realm ID strings are accepted")
+GetRealmID = nil
+UnitGUID = function() return "Creature-0-1-2-3-4-5" end
+check(P.ReadCharacter() == nil, "Only player GUIDs can supply a realm ID")
+UnitGUID = function() return secret end
+issecretvalue = function(value) return value == secret end
+check(P.ReadCharacter() == nil, "Secret GUIDs are never parsed")
+issecretvalue, UnitGUID = nil, nil
 GetRealmName = nil
 check(P.ReadCharacter() == nil, "Missing realm API cannot substitute surname as realm")
 GetRealmName = function() return "Die Aldor" end
