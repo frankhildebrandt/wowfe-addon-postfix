@@ -2,10 +2,46 @@ local _, ns = ...
 local UI = {}
 ns.AutomationUI = UI
 
-local panel, enabled, sellGrey, sellWorseGear, ruleEnabled, recipient, itemInput, itemNames, status, remove
+local panel, close, enabled, sellGrey, sellWorseGear, ruleEnabled, recipient, itemInput, itemNames, status, remove
 local ruleScroll, ruleContent, picker, contactScroll, contactContent
 local ruleRows, contactRows, groupChecks = {}, {}, {}
 local draft, contacts, syncing = nil, {}, false
+local embedded = false
+local BASE_WIDTH, BASE_HEIGHT = 770, 632
+local floatingBackdrop = { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+    edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", tile = true, tileSize = 32,
+    edgeSize = 24, insets = { left = 6, right = 6, top = 6, bottom = 6 } }
+
+local function EscapeHandling(standalone)
+    UISpecialFrames = UISpecialFrames or {}
+    for index = #UISpecialFrames, 1, -1 do
+        if UISpecialFrames[index] == "PostfixAutomationPanel" then table.remove(UISpecialFrames, index) end
+    end
+    if standalone then UISpecialFrames[#UISpecialFrames + 1] = "PostfixAutomationPanel" end
+end
+
+local function StartMoving(self) self:StartMoving() end
+local function StopMoving(self) self:StopMovingOrSizing() end
+
+local function RestoreStandalone()
+    embedded = false
+    panel:SetParent(UIParent)
+    panel:ClearAllPoints()
+    panel:SetPoint("CENTER")
+    panel:SetSize(BASE_WIDTH, BASE_HEIGHT)
+    panel:SetScale(1)
+    panel:SetFrameStrata("DIALOG")
+    panel:SetFrameLevel(UIParent:GetFrameLevel() + 10)
+    panel:SetMovable(true)
+    panel:SetClampedToScreen(true)
+    panel:RegisterForDrag("LeftButton")
+    panel:SetScript("OnDragStart", StartMoving)
+    panel:SetScript("OnDragStop", StopMoving)
+    panel:SetBackdrop(floatingBackdrop)
+    picker:SetFrameLevel(panel:GetFrameLevel() + 10)
+    close:Show()
+    EscapeHandling(true)
+end
 
 local function Safe(value) return ns.Model.DisplayText(value or "") end
 
@@ -219,23 +255,20 @@ function UI.Initialize()
     if panel then return true end
     if not ns.db or not ns.current or not ns.Automation then return false end
     panel = CreateFrame("Frame", "PostfixAutomationPanel", UIParent, "BackdropTemplate")
-    panel:SetSize(770, 632)
+    panel:SetSize(BASE_WIDTH, BASE_HEIGHT)
     panel:SetPoint("CENTER")
     panel:SetFrameStrata("DIALOG")
     panel:EnableMouse(true)
     panel:SetMovable(true)
     panel:SetClampedToScreen(true)
     panel:RegisterForDrag("LeftButton")
-    panel:SetScript("OnDragStart", function(self) self:StartMoving() end)
-    panel:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
-    panel:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", tile = true, tileSize = 32,
-        edgeSize = 24, insets = { left = 6, right = 6, top = 6, bottom = 6 } })
+    panel:SetScript("OnDragStart", StartMoving)
+    panel:SetScript("OnDragStop", StopMoving)
+    panel:SetBackdrop(floatingBackdrop)
     panel:Hide()
-    UISpecialFrames = UISpecialFrames or {}
-    UISpecialFrames[#UISpecialFrames + 1] = "PostfixAutomationPanel"
+    EscapeHandling(true)
     Label(panel, "Postfix · Automationen", 20, -20, 660, "GameFontNormalLarge")
-    Button("PostfixAutomationClose", panel, "Schließen", 653, -17, 97, function() panel:Hide() end)
+    close = Button("PostfixAutomationClose", panel, "Schließen", 653, -17, 97, function() panel:Hide() end)
     Label(panel, "Einstellungen für " .. Safe(ns.current.name), 22, -45, 705)
     enabled = Checkbox("PostfixAutomationEnabled", panel, "Beim Öffnen des Briefkastens automatisch senden", 20, -65, 620,
         function(self) ns.Automation.SetEnabled(self:GetChecked() == true); UI.Refresh() end)
@@ -302,12 +335,47 @@ function UI.Initialize()
     end)
     recipient:SetScript("OnEditFocusGained", function() if not syncing then ShowContacts() end end)
     panel:SetScript("OnHide", function() picker:Hide(); recipient:ClearFocus(); itemInput:ClearFocus() end)
+    panel:SetScript("OnShow", function() UI.Refresh() end)
     contacts = ReadContacts()
     LoadRule(nil)
     return true
 end
 
+-- Reuses the complete editor and its unfinished draft inside native Settings.
+-- The owner controls scaling and vertical scrolling of this unscaled base form.
+function UI.Attach(parent)
+    if not parent or not UI.Initialize() then return nil end
+    embedded = true
+    panel:StopMovingOrSizing()
+    panel:SetParent(parent)
+    panel:ClearAllPoints()
+    panel:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+    panel:SetSize(BASE_WIDTH, BASE_HEIGHT)
+    panel:SetScale(1)
+    if parent.GetFrameStrata then panel:SetFrameStrata(parent:GetFrameStrata()) end
+    panel:SetFrameLevel(parent:GetFrameLevel() + 1)
+    panel:SetMovable(false)
+    panel:SetClampedToScreen(false)
+    panel:RegisterForDrag()
+    panel:SetScript("OnDragStart", nil)
+    panel:SetScript("OnDragStop", nil)
+    panel:SetBackdrop(nil)
+    picker:SetFrameLevel(panel:GetFrameLevel() + 10)
+    close:Hide()
+    EscapeHandling(false)
+    panel:Show()
+    UI.Refresh()
+    return panel
+end
+
 function UI.Toggle()
+    if ns.SettingsUI and ns.SettingsUI.Open and ns.SettingsUI.Open() then return end
     if not UI.Initialize() then return end
+    if embedded then
+        RestoreStandalone()
+        panel:Show()
+        UI.Refresh()
+        return
+    end
     if panel:IsShown() then panel:Hide() else panel:Show(); UI.Refresh() end
 end

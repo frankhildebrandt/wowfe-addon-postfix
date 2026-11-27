@@ -85,6 +85,32 @@ function M.GetMailSettings(db, character)
     return db.mailSettings[character.key]
 end
 
+function M.GetRecentRecipients(db, character)
+    local result = {}
+    for _, entry in ipairs(M.GetMailSettings(db, character).recentRecipients or {}) do
+        if type(entry) == "table" and trim(entry.name) ~= "" then
+            local contact = copy(entry)
+            contact.key = M.CharacterKey(contact.name, contact.realm, contact.realmID)
+            contact.mailName = contact.name
+            result[#result + 1] = contact
+            if #result == 5 then break end
+        end
+    end
+    return result
+end
+
+function M.RecordRecentRecipient(db, character, name)
+    name = trim(name)
+    if not db or not character or name == "" or name:find("[|%z\1-\31\127]") then return end
+    local key = M.CharacterKey(name, character.realm, character.realmID)
+    if key == character.key then return end
+    local recent = { { name = name, realm = character.realm, realmID = character.realmID, key = key } }
+    for _, entry in ipairs(M.GetRecentRecipients(db, character)) do
+        if entry.key ~= key and #recent < 5 then recent[#recent + 1] = entry end
+    end
+    M.GetMailSettings(db, character).recentRecipients = recent
+end
+
 function M.SaveCharacter(db, character)
     if type(character) ~= "table" or trim(character.name) == "" then return nil end
     local name, realm = identity(character.name, character.realm)
@@ -250,6 +276,10 @@ function M.BuildGroups(db, currentCharacter, query)
         { id = "chat", label = "Rezeptbücher aus dem Chat", contacts = {} },
     }
     local seen = { [currentKey] = true }
+    local external = {}
+    for _, character in ipairs(ns.Altoholic and ns.Altoholic.GetContacts(currentCharacter) or {}) do
+        external[M.CharacterKey(character.name, character.realm, character.realmID)] = character
+    end
     query = searchKey(query)
     local function add(group, character)
         local name, realm = identity(character.name, character.realm or currentCharacter.realm)
@@ -274,9 +304,21 @@ function M.BuildGroups(db, currentCharacter, query)
     end
     for _, character in pairs(db.characters) do
         if not (db.version == 1 or db.hasLegacyIdentities) or character.identityVersion == 2 then
-            add(groups[1], character)
+            local extra = external[M.CharacterKey(character.name, character.realm, character.realmID)]
+            local merged = copy(character)
+            if extra then
+                merged.class, merged.faction = merged.class or extra.class, merged.faction or extra.faction
+                if not merged.professions or #merged.professions == 0 then merged.professions = copy(extra.professions) end
+                merged.recipes = merged.recipes or {}
+                for _, profession in ipairs(merged.professions) do
+                    local id = profession.skillLineID
+                    if id and not (merged.recipes[id] or merged.recipes[tostring(id)]) then merged.recipes[id] = copy(extra.recipes[id]) end
+                end
+            end
+            add(groups[1], merged)
         end
     end
+    for _, character in pairs(external) do add(groups[1], character) end
     for _, character in ipairs(social.friends or {}) do add(groups[2], character) end
     for _, character in ipairs(social.guild or {}) do add(groups[3], character) end
 
@@ -302,6 +344,9 @@ function M.FindContact(db, currentCharacter, typedName)
         for _, contact in ipairs(group.contacts) do
             if contact.key == key then return contact end
         end
+    end
+    for _, contact in ipairs(M.GetRecentRecipients(db, currentCharacter)) do
+        if contact.key == key then return contact end
     end
     return nil
 end

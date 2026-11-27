@@ -1,4 +1,12 @@
 local ns = {}
+SendMail = function() end
+local sendHooks = 0
+hooksecurefunc = function(name, callback)
+    assert(name == "SendMail")
+    sendHooks = sendHooks + 1
+    local original = _G[name]
+    _G[name] = function(...) original(...); callback(...) end
+end
 assert(loadfile("Postfix/Model.lua"))("Postfix", ns)
 assert(loadfile("Postfix/Professions.lua"))("Postfix", ns)
 assert(loadfile("Postfix/ChatRecipes.lua"))("Postfix", ns)
@@ -261,6 +269,19 @@ ns.AutomationUI = { Toggle = function() settingsOpened = settingsOpened + 1 end 
 SlashCmdList.POSTFIX("automation")
 SlashCmdList.POSTFIX("config")
 check(settingsOpened == 2, "Settings can be opened outside the mailbox")
+local nativeOpened, nativeRegistrationRetries = 0, 0
+ns.SettingsUI = {
+    Initialize = function() nativeRegistrationRetries = nativeRegistrationRetries + 1 end,
+    Open = function() nativeOpened = nativeOpened + 1; return true end,
+}
+SlashCmdList.POSTFIX("settings")
+check(nativeOpened == 1 and settingsOpened == 2, "Settings command opens native options instead of toggling the editor")
+fire("ADDON_LOADED", "Blizzard_Settings_Shared")
+check(nativeRegistrationRetries == 1, "Late loading Settings APIs retries native category registration")
+ns.SettingsUI.Open = function() return false end
+SlashCmdList.POSTFIX("options")
+check(settingsOpened == 3, "Missing native Settings retains the existing standalone fallback")
+ns.SettingsUI = nil
 fire("MAIL_SHOW")
 check(automationEvents[#automationEvents].event == "MAIL_SHOW" and automationEvents[#automationEvents].mailOpen,
     "Mailbox automation runs after the mailbox is initialized")
@@ -373,4 +394,22 @@ check(messages[#messages]:find("|Htrade:", 1, true), "Recipe slash command emits
 SlashCmdList.POSTFIX("rezepte NoSuchCrafter")
 check(messages[#messages]:find("Keine passenden", 1, true), "Empty recipe search reports no results")
 
+check(sendHooks == 1, "Mail submission history hook is installed only once")
+SendMail("Manual Fullname", "Subject", "")
+check(#M.GetRecentRecipients(ns.db, ns.current) == 0, "Submission alone never records a recipient")
+SendMailNameEditBox:SetText("")
+fire("MAIL_SEND_SUCCESS")
+check(M.GetRecentRecipients(ns.db, ns.current)[1].name == "Manual Fullname", "Server success records actual submitted address even after native address reset")
+SendMail("Failed Recipient", "Subject", "")
+fire("MAIL_FAILED")
+fire("MAIL_SEND_SUCCESS")
+check(#M.GetRecentRecipients(ns.db, ns.current) == 1, "Failed or unrelated confirmations never create recent recipients")
+ns.Automation.IsRunning = function() return true end
+SendMail("Automated Recipient", "Subject", "")
+ns.Automation.IsRunning = function() return false end
+fire("MAIL_SEND_SUCCESS")
+check(#M.GetRecentRecipients(ns.db, ns.current) == 1, "Automatic rule recipients are excluded using submission-time state")
+SendMail("Clicked Auto Send", "Subject", "")
+fire("MAIL_SEND_SUCCESS")
+check(M.GetRecentRecipients(ns.db, ns.current)[1].name == "Clicked Auto Send", "Explicit manual stack sends are eligible when no automation runs")
 print("Core: " .. tests .. " assertions passed")

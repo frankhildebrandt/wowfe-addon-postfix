@@ -2,6 +2,18 @@ local addonName, ns = ...
 local events = CreateFrame("Frame")
 local initialized, professionOpen = false, false
 local pending = {}
+local sendHooked, recentPending = false, nil
+
+local function hookRecentRecipients()
+    if sendHooked or type(SendMail) ~= "function" or type(hooksecurefunc) ~= "function" then return end
+    hooksecurefunc("SendMail", function(recipient)
+        recentPending = nil
+        if ns.Automation and ns.Automation.IsRunning and ns.Automation.IsRunning() then return end
+        if type(issecretvalue) == "function" and issecretvalue(recipient) then return end
+        if type(recipient) == "string" and recipient ~= "" then recentPending = recipient end
+    end)
+    sendHooked = true
+end
 
 local function say(message)
     DEFAULT_CHAT_FRAME:AddMessage("|cffefc76aPostfix:|r " .. message)
@@ -273,17 +285,33 @@ local function scanProfession(report)
     if report then say(message) end
 end
 
-local function initialize()
+local identityWarned = false
+
+-- Tells the player once that Postfix stays inactive; otherwise it fails silently.
+local function warnUnreadableIdentity()
+    if identityWarned then return end
+    identityWarned = true
+    say("Charakter konnte nicht eindeutig gelesen werden (Name, Realm, Klasse oder Fraktion). Postfix bleibt inaktiv; bitte /reload versuchen.")
+end
+
+-- Starts every feature once a verified character identity is available.
+-- Pass report = true at the last login event, when a missing identity is final.
+local function initialize(report)
     if initialized then return end
     PostfixDB = ns.Model.NewDatabase(PostfixDB)
     ns.db = PostfixDB
     captureCharacter()
-    if not ns.current then return end
+    if not ns.current then
+        if report then warnUnreadableIdentity() end
+        return
+    end
     initialized = true
+    hookRecentRecipients()
     ns.mailOpen = false
     ns.Bags.Initialize()
     ns.MailUI.Initialize()
     if ns.SuggestionsUI then ns.SuggestionsUI.Initialize() end
+    if ns.SettingsUI then ns.SettingsUI.Initialize() end
     updateStatus()
     captureFriends(false)
     requestSocial()
@@ -314,19 +342,39 @@ SlashCmdList.POSTFIX = function(input)
         local version, build, _, interface = GetBuildInfo()
         say(own .. " Charaktere, " .. scanned .. " Berufsaufzeichnungen. Client " .. version .. " (" .. build .. "), Interface " .. interface .. ".")
         say("Aktuell: " .. ns.Model.DisplayText(ns.current.name .. " · " .. ns.Model.DescribeProfessions(ns.current)))
+        if ns.Altoholic then
+            say(type(DataStore) == "table" and ("Altoholic/DataStore: " .. #ns.Altoholic.GetContacts(ns.current)
+                .. " Charakterdatensätze auf diesem Realm.") or "Altoholic/DataStore ist nicht geladen.")
+        end
+        if ns.Automation then
+            local settings, active = ns.Automation.GetSettings(), 0
+            for _, rule in ipairs(settings.rules) do if rule.enabled then active = active + 1 end end
+            say("Autoversand: " .. (settings.enabled and "eingeschaltet" or "ausgeschaltet")
+                .. " · " .. active .. "/" .. #settings.rules .. " Regeln aktiv.")
+            local status = ns.Automation.GetStatus()
+            say(status ~= "" and status or "Automation wurde in dieser Sitzung noch nicht gestartet.")
+        end
     elseif command == "automation" or command == "automationen" or command == "config" then
         if ns.AutomationUI then ns.AutomationUI.Toggle() end
+    elseif command == "settings" or command == "options" or command == "optionen" then
+        if not (ns.SettingsUI and ns.SettingsUI.Open()) and ns.AutomationUI then ns.AutomationUI.Toggle() end
     else
         say("Am Briefkasten im Reiter „Post senden“ den Pfeil neben „An“ öffnen; nach Name oder Beruf suchen.")
         say("Jeden Twink einmal einloggen und die Berufsfenster öffnen. /postfix scan liest erneut ein; /postfix status zeigt gespeicherte Daten.")
         say("/postfix rezepte [Name oder Beruf] zeigt gespeicherte Rezeptbücher als anklickbare Links.")
-        say("/postfix automation öffnet Versandregeln und den automatischen Händlerverkauf.")
+        say("Optionen → Add-ons → Postfix: /postfix settings oder /postfix automation öffnet Versandregeln und Händlerverkauf.")
     end
 end
 
 events:SetScript("OnEvent", function(_, event, arg1, ...)
+    if event == "MAIL_SEND_SUCCESS" and initialized and recentPending then
+        ns.Model.RecordRecentRecipient(ns.db, ns.current, recentPending)
+        recentPending = nil
+        if ns.SuggestionsUI then ns.SuggestionsUI.Refresh() end
+    elseif event == "MAIL_FAILED" then recentPending = nil end
     if ns.AutoSend then ns.AutoSend.OnEvent(event, arg1, ...) end
     if event == "ADDON_LOADED" then
+        if ns.Altoholic then ns.Altoholic.Invalidate() end
         if arg1 == addonName then
             PostfixDB = ns.Model.NewDatabase(PostfixDB)
             ns.db = PostfixDB
@@ -336,10 +384,17 @@ events:SetScript("OnEvent", function(_, event, arg1, ...)
         end
         if initialized then ns.MailUI.Initialize(); ns.Bags.Initialize() end
         if initialized and ns.SuggestionsUI then ns.SuggestionsUI.Initialize() end
+        if initialized and ns.SettingsUI then ns.SettingsUI.Initialize() end
+        if initialized then hookRecentRecipients() end
+        if initialized and type(arg1) == "string" and arg1:match("^DataStore") then later("datastore", refreshSelection) end
         return
     end
-    if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then initialize() end
+    if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then initialize(event == "PLAYER_ENTERING_WORLD") end
     if not initialized then return end
+    if ns.Altoholic and (event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD"
+        or event == "SKILL_LINES_CHANGED" or event == "GET_ITEM_INFO_RECEIVED" or event:match("^TRADE_SKILL")) then
+        ns.Altoholic.Invalidate()
+    end
     if ns.ChatRecipes and ns.ChatRecipes.OnEvent(event, arg1, ...) then
         later("chatRecipes", refreshSelection)
     end
@@ -359,6 +414,7 @@ events:SetScript("OnEvent", function(_, event, arg1, ...)
     elseif event == "TRADE_SKILL_CLOSE" then
         professionOpen = false
     elseif event == "MAIL_SHOW" then
+        hookRecentRecipients()
         ns.mailOpen = true
         ns.MailUI.Initialize()
         ns.Bags.Initialize()

@@ -4,13 +4,14 @@ local function check(condition, message)
     assert(condition, message)
 end
 
-local frames, Frame = {}, {}
+local frames, Frame, frameCount = {}, {}, 0
 Frame.__index = Frame
 local function NewFrame(name, parent)
     local frame = setmetatable({ name = name, parent = parent, children = {}, scripts = {},
         shown = true, checked = false, enabled = true, text = "", height = 24, scroll = 0 }, Frame)
     if name then frames[name] = frame end
     if parent then parent.children[#parent.children + 1] = frame end
+    frameCount = frameCount + 1
     return frame
 end
 function Frame:SetScript(name, callback) self.scripts[name] = callback end
@@ -28,7 +29,28 @@ function Frame:GetText() return self.text end
 function Frame:SetChecked(value) self.checked = value end
 function Frame:GetChecked() return self.checked end
 function Frame:SetEnabled(value) self.enabled = value end
-function Frame:GetFrameLevel() return 4 end
+function Frame:GetFrameLevel() return self.frameLevel or 4 end
+function Frame:SetFrameLevel(value) self.frameLevel = value end
+function Frame:GetFrameStrata() return self.strata or "MEDIUM" end
+function Frame:SetFrameStrata(value) self.strata = value end
+function Frame:SetScale(value) self.scale = value end
+function Frame:SetMovable(value) self.movable = value end
+function Frame:SetClampedToScreen(value) self.clamped = value end
+function Frame:RegisterForDrag(...) self.dragButtons = { ... } end
+function Frame:StartMoving() self.moving = true end
+function Frame:StopMovingOrSizing() self.moving = false end
+function Frame:SetBackdrop(value) self.backdrop = value end
+function Frame:ClearAllPoints() self.point = nil end
+function Frame:SetParent(parent)
+    if self.parent == parent then return end
+    if self.parent then
+        for index, child in ipairs(self.parent.children) do
+            if child == self then table.remove(self.parent.children, index); break end
+        end
+    end
+    self.parent = parent
+    if parent then parent.children[#parent.children + 1] = self end
+end
 function Frame:CreateFontString() return NewFrame(nil, self) end
 function Frame:SetScrollChild(child) self.scrollChild = child end
 function Frame:SetVerticalScroll(value) self.scroll = value end
@@ -36,8 +58,7 @@ function Frame:GetVerticalScroll() return self.scroll end
 function Frame:ClearFocus() self.focused = false end
 function Frame:SetPoint(...) self.point = { ... } end
 for _, method in ipairs({ "SetAutoFocus", "SetFontObject", "SetMultiLine", "SetMaxLetters", "SetJustifyH",
-    "SetWordWrap", "EnableMouseWheel", "SetHighlightTexture", "SetFrameStrata", "EnableMouse", "SetMovable",
-    "SetClampedToScreen", "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "SetBackdrop", "SetFrameLevel" }) do
+    "SetWordWrap", "EnableMouseWheel", "SetHighlightTexture", "EnableMouse" }) do
     Frame[method] = function() end
 end
 CreateFrame = function(_, name, parent) return NewFrame(name, parent) end
@@ -57,6 +78,7 @@ local alva = ns.Model.SaveCharacter(ns.db, {
 local friendKey = ns.Model.CharacterKey("Borin Sturmfall", "Forever", 93)
 ns.Model.SaveSocial(ns.db, ns.current.key, "friends", { { name = "Borin Sturmfall", realm = "Forever", realmID = 93 } })
 local settings, nextID, running, cancellations = { enabled = false, sellGrey = false, sellWorseGear = false, rules = {} }, 1, false, 0
+local settingsWrites = 0
 local function Copy(value)
     if type(value) ~= "table" then return value end
     local result = {}
@@ -65,13 +87,14 @@ local function Copy(value)
 end
 ns.Automation = {
     GetSettings = function() return settings end,
-    SetEnabled = function(value) settings.enabled = value end,
-    SetSellGrey = function(value) settings.sellGrey = value end,
-    SetSellWorseGear = function(value) settings.sellWorseGear = value end,
+    SetEnabled = function(value) settingsWrites = settingsWrites + 1; settings.enabled = value end,
+    SetSellGrey = function(value) settingsWrites = settingsWrites + 1; settings.sellGrey = value end,
+    SetSellWorseGear = function(value) settingsWrites = settingsWrites + 1; settings.sellWorseGear = value end,
     GetStatus = function() return running and "Versand läuft" or "" end,
     IsRunning = function() return running end,
     Cancel = function() running = false; cancellations = cancellations + 1 end,
     SaveRule = function(rule)
+        settingsWrites = settingsWrites + 1
         if not rule.recipientKey then return nil, "Bitte einen Empfänger auswählen." end
         if not next(rule.groups) and not next(rule.items) then return nil, "Bitte Gruppen oder Items auswählen." end
         local saved = Copy(rule)
@@ -82,6 +105,7 @@ ns.Automation = {
         return saved
     end,
     DeleteRule = function(id)
+        settingsWrites = settingsWrites + 1
         for index, rule in ipairs(settings.rules) do if rule.id == id then table.remove(settings.rules, index); return true end end
     end,
 }
@@ -205,4 +229,106 @@ frames.PostfixAutomationStop:Fire("OnClick")
 check(cancellations == 1 and not frames.PostfixAutomationStop:IsShown(), "Stop control cancels the run")
 UI.Toggle()
 check(not panel:IsShown(), "Configuration toggle closes the window")
+
+-- Embed the existing complete form in a native Settings scroll-content frame.
+check(UI.Attach(nil) == nil and panel.parent == UIParent, "missing settings parent cannot detach the form")
+frames.PostfixAutomationNew:Fire("OnClick")
+recipient:SetText("Borin"); recipient:Fire("OnTextChanged", true)
+frames.PostfixAutomationContact1:Fire("OnClick")
+items:SetText("765, 2592")
+frames.PostfixAutomationRuleEnabled:SetChecked(false)
+frames.PostfixAutomationGroup_cloth:SetChecked(true)
+local savedCallback = frames.PostfixAutomationSave.scripts.OnClick
+local pickerCallback = recipient.scripts.OnTextChanged
+local dragCallback = items.scripts.OnReceiveDrag
+local savedRecipient, savedItems = recipient:GetText(), items:GetText()
+local writesBeforeAttach, controlsBeforeAttach, rulesBeforeAttach = settingsWrites, frameCount, #settings.rules
+local nativeCanvas = NewFrame("PostfixNativeSettingsCanvas", UIParent)
+local nativeContent = NewFrame("PostfixNativeSettingsScrollContent", nativeCanvas)
+nativeContent:SetFrameStrata("HIGH")
+UISpecialFrames[#UISpecialFrames + 1] = "OtherAddonDialog"
+UISpecialFrames[#UISpecialFrames + 1] = "PostfixAutomationPanel"
+local attached = UI.Attach(nativeContent)
+check(attached == panel and panel.parent == nativeContent and recipient.parent == panel
+    and frames.PostfixAutomationPicker.parent == panel, "Attach reparents the single full editor and preserves its child hierarchy")
+check(panel.width == 770 and panel.height == 632 and panel.scale == 1,
+    "embedded form exposes the fixed unscaled base size for parent scrolling and scaling")
+check(panel.point[1] == "TOPLEFT" and panel.point[2] == nativeContent and panel.point[3] == "TOPLEFT"
+    and panel.point[4] == 0 and panel.point[5] == 0, "embedded form starts at the native scroll-content origin")
+check(not frames.PostfixAutomationClose:IsShown() and panel.backdrop == nil,
+    "embedded form hides its standalone close control and floating backdrop")
+check(panel.movable == false and panel.clamped == false and #panel.dragButtons == 0
+    and panel.scripts.OnDragStart == nil and panel.scripts.OnDragStop == nil,
+    "embedded form disables movement and standalone drag handlers")
+check(panel.strata == "HIGH" and panel.frameLevel == nativeContent:GetFrameLevel() + 1,
+    "embedded form inherits native settings render hierarchy")
+check(#UISpecialFrames == 1 and UISpecialFrames[1] == "OtherAddonDialog",
+    "embedding removes all own Escape entries without disturbing other addon dialogs")
+check(recipient:GetText() == savedRecipient and items:GetText() == savedItems
+    and frames.PostfixAutomationGroup_cloth:GetChecked() and not frames.PostfixAutomationRuleEnabled:GetChecked(),
+    "embedding preserves unfinished recipient, item, group, and rule-enabled draft values")
+check(frames.PostfixAutomationSave.scripts.OnClick == savedCallback and recipient.scripts.OnTextChanged == pickerCallback
+    and items.scripts.OnReceiveDrag == dragCallback, "embedded editor retains the original save, picker, and item-drop callbacks")
+check(settingsWrites == writesBeforeAttach and #settings.rules == rulesBeforeAttach, "opening native settings never changes persisted settings or saves a draft")
+local controlsAfterAttach = frameCount
+panel:SetScale(0.7)
+check(UI.Attach(nativeContent) == panel and frameCount == controlsAfterAttach and panel.scale == 1,
+    "repeated Attach reuses controls and returns an unscaled form without duplicate creation")
+check(controlsAfterAttach == controlsBeforeAttach + 2, "only the native canvas and content were added while attaching")
+
+settings.enabled, settings.sellGrey, settings.sellWorseGear = true, true, false
+panel:Hide(); panel:Show()
+check(mailToggle:GetChecked() and saleToggle:GetChecked() and not gearToggle:GetChecked(),
+    "embedded OnShow refreshes externally saved global toggles")
+check(items:GetText() == savedItems and recipient:GetText() == savedRecipient
+    and not frames.PostfixAutomationRuleEnabled:GetChecked() and frames.PostfixAutomationGroup_cloth:GetChecked(),
+    "OnShow refresh preserves all unfinished rule controls")
+check(settingsWrites == writesBeforeAttach, "showing and refreshing embedded settings never invokes persistence callbacks")
+
+-- The existing editor remains fully usable after its hierarchy changes.
+recipient:SetText("Silberschein"); recipient:Fire("OnTextChanged", true)
+check(frames.PostfixAutomationPicker:IsShown() and frames.PostfixAutomationContact1.contact.key == alva.key,
+    "embedded full-name recipient picker still filters and opens")
+frames.PostfixAutomationContact1:Fire("OnClick")
+cleared = false
+items:Fire("OnReceiveDrag")
+check(items:GetText() == "765, 2592, 2589" and cleared, "embedded item-drop control still accepts dragged item IDs")
+frames.PostfixAutomationSave:Fire("OnClick")
+local embeddedRule = settings.rules[#settings.rules]
+check(#settings.rules == rulesBeforeAttach + 1 and embeddedRule.recipientKey == alva.key and embeddedRule.items[2589]
+    and not embeddedRule.enabled, "embedded save persists the complete edited rule through the original callback")
+items:SetText("9999")
+local nativeOpens = 0
+ns.SettingsUI = { Open = function() nativeOpens = nativeOpens + 1; return true end }
+local shownBeforeNativeToggle = panel.shown
+UI.Toggle(); UI.Toggle()
+check(nativeOpens == 2 and panel.shown == shownBeforeNativeToggle and panel.parent == nativeContent,
+    "existing toggle routes to native Options without toggling or detaching the inner form")
+panel:Hide()
+UI.Toggle()
+check(nativeOpens == 3 and panel.shown == false and panel.parent == nativeContent,
+    "native Open exclusively owns visibility even when the inner form starts hidden")
+
+ns.SettingsUI.Open = function() return false end
+local writesBeforeFallback = settingsWrites
+UI.Toggle()
+check(panel:IsShown() and panel.parent == UIParent and panel.point[1] == "CENTER" and panel.scale == 1,
+    "unavailable native options restore and open the standalone fallback")
+check(frames.PostfixAutomationClose:IsShown() and panel.backdrop and panel.movable and panel.clamped
+    and panel.dragButtons[1] == "LeftButton" and type(panel.scripts.OnDragStart) == "function",
+    "standalone fallback restores close button, decorations, and drag behavior")
+check(items:GetText() == "9999" and frames.PostfixAutomationSave.scripts.OnClick == savedCallback
+    and settingsWrites == writesBeforeFallback, "fallback preserves unfinished edits and callbacks without saving settings")
+check(#UISpecialFrames == 2 and UISpecialFrames[1] == "OtherAddonDialog" and UISpecialFrames[2] == "PostfixAutomationPanel",
+    "standalone fallback restores one own Escape entry alongside other dialogs")
+UI.Toggle()
+check(not panel:IsShown(), "standalone toggle still closes the restored window")
+ns.SettingsUI = nil
+local controlsBeforeReattach = frameCount
+check(UI.Attach(nativeContent) == panel and #UISpecialFrames == 1 and frameCount == controlsBeforeReattach,
+    "form can be embedded again without recreating controls or duplicating Escape registration")
+local unloaded = {}
+assert(loadfile("Postfix/AutomationUI.lua"))("Postfix", unloaded)
+check(unloaded.AutomationUI.Attach(nativeContent) == nil and frameCount == controlsBeforeReattach,
+    "Attach waits for character settings availability before creating any controls")
 print("Automation UI: " .. checks .. " assertions passed")

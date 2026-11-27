@@ -22,6 +22,22 @@ local function call(api, ...)
     if success then return value end
 end
 
+local function positiveID(value)
+    if not public(value) then return nil end
+    local id = tonumber(value)
+    if id and id > 0 and id == math.floor(id) then return id end
+end
+
+-- Returns the numeric realm scope. Newer Forever builds may leave GetRealmID
+-- empty at login, but the player GUID ("Player-<realmID>-<hex>") still has it.
+local function readRealmID()
+    local id = positiveID(call(GetRealmID))
+    if id then return id end
+    local guid = call(UnitGUID, "player")
+    if not public(guid) or type(guid) ~= "string" then return nil end
+    return positiveID(guid:match("^Player%-(%d+)%-"))
+end
+
 local function readIdentity()
     local constants = Constants and Constants.CharacterNameSeparatorConsts
     local separator = constants and constants.CHARACTERNAME_SURNAME_SEPARATOR
@@ -64,8 +80,7 @@ local function readIdentity()
         if candidate == expected then name = candidate; break end
     end
     name = name or expected
-    local realmID = call(GetRealmID)
-    if not public(realmID) or type(realmID) ~= "number" or realmID <= 0 then realmID = nil end
+    local realmID = readRealmID()
     local realm = text(call(GetRealmName)) or text(call(GetNormalizedRealmName))
         or (realmID and tostring(realmID))
     if not realm then return nil end
@@ -118,6 +133,10 @@ end
 -- Store the complete bill of materials separately from broad profession hints.
 local function recipeDetails(id, info, schematic, profession)
     local recipe = { recipeID = id, name = info.name or schematic.name or ("Rezept " .. id), slots = {} }
+    if C_TradeSkillUI.GetRecipeLink then
+        local ok, link = pcall(C_TradeSkillUI.GetRecipeLink, id)
+        if ok and type(link) == "string" then recipe.link = link end
+    end
     local basic = Enum and Enum.CraftingReagentType and Enum.CraftingReagentType.Basic or 0
     for _, slot in ipairs(schematic.reagentSlotSchematics) do
         if slot.reagentType == nil or slot.reagentType == basic then

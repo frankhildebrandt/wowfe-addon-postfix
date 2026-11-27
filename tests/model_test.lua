@@ -118,4 +118,18 @@ check(forever.socials[alva.key].friends[1].realmID == 93 and forever.socials[alv
     "Unscoped social contacts inherit the actual owner's realm fields")
 groups = M.BuildGroups(forever, alva, "")
 check(#groups == 3 and #groups[2].contacts == 1 and #groups[3].contacts == 1, "Full-name contacts deduplicate with own characters under numeric scope")
+for index = 1, 7 do M.RecordRecentRecipient(forever, alva, "Empfänger " .. index) end
+local recent = M.GetRecentRecipients(forever, alva)
+check(#recent == 5 and recent[1].name == "Empfänger 7" and recent[5].name == "Empfänger 3", "History retains only five newest distinct recipients")
+M.RecordRecentRecipient(forever, alva, "EMPFÄNGER 5")
+recent = M.GetRecentRecipients(forever, alva)
+check(#recent == 5 and recent[1].name == "EMPFÄNGER 5" and recent[2].name == "Empfänger 7", "Repeated recipient moves to the front without duplicates")
+check(M.FindContact(forever, alva, "Empfänger 5").mailName == "EMPFÄNGER 5", "Unknown history recipient resolves as a selectable full address")
+check(#M.GetRecentRecipients(forever, borin) == 0, "History belongs to each sender")
+recent[1].name = "Changed copy"
+check(M.GetRecentRecipients(forever, alva)[1].name == "EMPFÄNGER 5", "Returned history does not mutate persisted records")
+check(#M.GetRecentRecipients(M.NewDatabase(forever), alva) == 5, "History survives database initialization")
+M.RecordRecentRecipient(forever, alva, alva.name)
+M.RecordRecentRecipient(forever, alva, "|Hfake|h")
+check(M.GetRecentRecipients(forever, alva)[1].name == "EMPFÄNGER 5", "Self and invalid names cannot replace recent recipients")
 print("Model: " .. tests .. " assertions passed")

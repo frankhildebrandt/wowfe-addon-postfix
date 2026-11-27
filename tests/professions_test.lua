@@ -132,6 +132,22 @@ GetRealmID = nil
 check(P.ReadCharacter().realmID == nil, "Optional realm-ID API can be absent")
 GetRealmName = function() return "" end
 check(P.ReadCharacter() == nil, "Missing both realm label and numeric scope cannot create an identity")
+-- Forever build 71139 returns an empty realm label and no realm ID at login.
+UnitGUID = function(unit) return unit == "player" and "Player-6939-02A4A45B" or nil end
+character = P.ReadCharacter()
+check(character and character.realmID == 6939 and character.realm == "6939",
+    "Player GUID supplies the numeric scope when the realm APIs are empty")
+GetRealmID = function() return 0 end
+check(P.ReadCharacter().realmID == 6939, "Invalid realm ID falls back to the player GUID")
+GetRealmID = function() return "6939" end
+check(P.ReadCharacter().realmID == 6939, "Numeric realm ID strings are accepted")
+GetRealmID = nil
+UnitGUID = function() return "Creature-0-1-2-3-4-5" end
+check(P.ReadCharacter() == nil, "Only player GUIDs can supply a realm ID")
+UnitGUID = function() return secret end
+issecretvalue = function(value) return value == secret end
+check(P.ReadCharacter() == nil, "Secret GUIDs are never parsed")
+issecretvalue, UnitGUID = nil, nil
 GetRealmName = nil
 check(P.ReadCharacter() == nil, "Missing realm API cannot substitute surname as realm")
 GetRealmName = function() return "Die Aldor" end
@@ -265,6 +281,7 @@ check(not P.Scan(nil), "No current character is handled")
 resetAPI()
 character = newCharacter()
 info[10].name = "Heiltrank"
+C_TradeSkillUI.GetRecipeLink = function(id) return "|cffffd100|Henchant:" .. id .. "|h[Heiltrank]|h|r" end
 schematics[10] = { reagentSlotSchematics = {
     { reagentType = 0, quantityRequired = 2, reagents = { { itemID = 2447 }, { itemID = 2448 } } },
     { reagentType = 1, quantityRequired = 1, reagents = { { itemID = 999 } } },
@@ -272,6 +289,7 @@ schematics[10] = { reagentSlotSchematics = {
 assert(P.Scan(character))
 local detail = character.recipes[171].details[10]
 check(detail.name == "Heiltrank" and detail.slots[1].quantity == 2, "Recipe name and exact amounts persist")
+check(detail.link == C_TradeSkillUI.GetRecipeLink(10), "Original recipe hyperlink persists for use on other characters")
 check(#detail.slots == 1 and #detail.slots[1].alternatives == 2 and not detail.unavailable, "Optional reagents excluded, alternatives preserved")
 C_TradeSkillUI.GetAllRecipeIDs = nil
 recipeIDs = { 13 }
