@@ -18,4 +18,6 @@ with ZipFile(destination, "w", ZIP_DEFLATED) as archive:
     for name in ["Postfix.toc"] + modules:
         archive.write(addon / name, "Postfix/" + name)
     archive.write(root / "README.md", "Postfix/README.md")
+    archive.write(root / "LICENSE", "Postfix/LICENSE")
+    archive.write(root / "assets/postfix.jpg", "Postfix/assets/postfix.jpg")
 print(destination)
