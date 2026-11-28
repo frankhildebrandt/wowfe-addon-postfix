@@ -15,7 +15,7 @@ for module in modules:
 destination = root / "dist" / ("Postfix-" + version + ".zip")
 destination.parent.mkdir(exist_ok=True)
 with ZipFile(destination, "w", ZIP_DEFLATED) as archive:
-    for name in ["Postfix.toc"] + modules:
+    for name in ["Postfix.toc", "Icon.tga"] + modules:
         archive.write(addon / name, "Postfix/" + name)
     archive.write(root / "README.md", "Postfix/README.md")
     archive.write(root / "LICENSE", "Postfix/LICENSE")
