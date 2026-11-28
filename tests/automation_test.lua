@@ -350,4 +350,29 @@ h.open(); h.advance(1)
 check(not h.A.IsRunning() and #h.starts == 0 and h.messages[#h.messages]:find("unreadable inventory", 1, true),
     "A runtime failure reports its cause and clears the automation session without sending")
 
+h = fixture()
+local levelRule = h.rule(h.first, { groups = { leveling = true } })
+h.A.SetEnabled(true)
+local seenContext
+h.scan = function(_, context)
+    seenContext = context
+    local redirected = h.item(1)
+    redirected.target = h.ns.Model.FindContact(h.ns.db, h.ns.current, h.second.name)
+    return { pending = false, groups = { { items = { redirected, h.item(2), h.item(3) } } } }
+end
+h.open()
+h.advance(0.3)
+local candidateKeys = {}
+for _, candidate in ipairs(seenContext.candidates or {}) do candidateKeys[candidate.key] = true end
+check(candidateKeys[h.first.key] and candidateKeys[h.second.key] and not candidateKeys[h.ns.current.key],
+    "Leveling scans receive the own alts (without the sender) as redirect candidates")
+check(seenContext.id == levelRule.id and h.A.GetSettings().rules[1].candidates == nil,
+    "Candidates live in a run context and are never saved into the rule")
+check(#h.starts == 1 and h.starts[1].contact.key == h.second.key and #h.starts[1].items == 1,
+    "Redirected leveling items are mailed to the alt that still needs them")
+h.complete()
+check(#h.starts == 2 and h.starts[2].contact.key == h.first.key and #h.starts[2].items == 2,
+    "The rest of the rule still goes to the rule recipient after the redirect is confirmed")
+h.complete()
+check(h.A.GetStatus():find("2 Sendungen", 1, true), "Final status counts shipments per recipient")
 print("Automation: " .. assertions .. " assertions passed")

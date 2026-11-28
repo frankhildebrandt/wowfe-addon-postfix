@@ -8,6 +8,19 @@ local headers = {}
 local listHeight, previewHeight = 90, 60
 local refreshing = false
 local function safe(value) return ns.Model.DisplayText(value or "") end
+-- Native trade skill colours: orange, yellow, green, grey; unknown stays hidden.
+local DIFFICULTY_COLORS = {
+    [0] = { 1, 0.5, 0.25 }, [1] = { 1, 1, 0 }, [2] = { 0.25, 0.75, 0.25 }, [3] = { 0.5, 0.5, 0.5 },
+}
+local function professionTitle(entry)
+    if entry.rank and entry.maxRank then return entry.profession .. " " .. entry.rank .. "/" .. entry.maxRank end
+    return entry.profession
+end
+local function paintDifficulty(button, recipe)
+    local color = DIFFICULTY_COLORS[recipe.difficulty]
+    button.difficulty:SetShown(color ~= nil)
+    if color then button.difficulty:SetColorTexture(color[1], color[2], color[3], 0.9) end
+end
 local function running()
     return ns.AutoSend.IsRunning() or (ns.Automation and ns.Automation.IsRunning())
 end
@@ -91,7 +104,7 @@ function UI.Refresh()
             header:ClearAllPoints(); header:SetPoint("TOPLEFT", 0, -y)
             header:SetWidth(content:GetWidth())
             header.icon:SetTexture(entry.professionIcon)
-            header.label:SetText(safe(entry.profession)); header:Show()
+            header.label:SetText(safe(professionTitle(entry))); header:Show()
             y = y + 28
         end
         local button = buttons[index]
@@ -102,8 +115,11 @@ function UI.Refresh()
                 if running() then return end
                 selected, message = self.entry, nil; UI.Refresh()
             end)
+            button.difficulty = button:CreateTexture(nil, "OVERLAY")
+            button.difficulty:SetSize(4, 16); button.difficulty:SetPoint("LEFT", 5, 0)
             buttons[index] = button
         end
+        paintDifficulty(button, entry.recipe)
         if selected and entry.recipe == selected.recipe then found = entry end
         button.entry = entry
         button:SetWidth(content:GetWidth())
@@ -130,6 +146,8 @@ function UI.Refresh()
     if money then plan, reason = ns.RecipePackages.Plan(contact, selected, crafts:GetText(), money, note:GetText())
     else reason = "Geld: ganze Zahlen; Silber und Kupfer jeweils 0–99." end
     local text = plan and (plan.body .. "\n\nMaterialien:\n" .. table.concat(plan.lines, "\n")) or reason
+    local delivery = plan and ns.Delivery and ns.Delivery.Describe(ns.db, contact, #plan.items) or ""
+    if delivery ~= "" then text = text .. "\n\nVersand: " .. delivery end
     if #entries == 0 then
         text = "Keine gespeicherten Rezepte gefunden. Auf dem Empfänger die Berufsfenster erneut öffnen. Suche ggf. leeren."
     end

@@ -1,5 +1,6 @@
 local ns = {}
 assert(loadfile("Postfix/Model.lua"))("Postfix", ns)
+assert(loadfile("Postfix/Leveling.lua"))("Postfix", ns)
 assert(loadfile("Postfix/Rules.lua"))("Postfix", ns)
 assert(loadfile("Postfix/Inventory.lua"))("Postfix", ns)
 local I, tests = ns.Inventory, 0
@@ -88,7 +89,12 @@ tooltips[1001].lines[3] = { leftText = ITEM_DISENCHANT_NOT_DISENCHANTABLE }
 check(I.ReadSlot(target, 0, 6) == nil, "Native cannot-disenchant line overrides positive evidence")
 tooltips[1001].lines[3] = nil
 tooltips[1001].lines[2] = nil
-check(I.ReadSlot(target, 0, 6) == nil, "Unverified green equipment is not guessed from quality or item level")
+local unverified = I.ReadSlot(target, 0, 6)
+check(unverified and unverified.groupID == "disenchant" and unverified.reason:find("ungeprüft", 1, true),
+    "Sender without Enchanting cannot see disenchant lines, so green gear is offered unverified")
+ns.current = { professions = { { skillLineID = 333, rank = 1 } } }
+check(I.ReadSlot(target, 0, 6) == nil, "A sender with Enchanting sees no line: the item is not disenchantable")
+ns.current = nil
 ITEM_DISENCHANT_MIN_SKILL = "Benötigt %2$d %1$s zum Entzaubern"
 tooltips[1001].lines[2] = { leftText = "Benötigt 50 Verzauberungskunst zum Entzaubern" }
 check(I.ReadSlot(target, 0, 6) ~= nil, "Localized positional printf placeholders are parsed correctly")
@@ -188,4 +194,10 @@ check(I.Scan(target, disenchantRule).totalStacks == 0, "Automatic disenchant sca
 target.professions[2].rank = 50
 tooltips[1001].lines[3] = { leftText = ITEM_DISENCHANT_NOT_DISENCHANTABLE }
 check(I.ReadSlot(target, 0, 6, disenchantRule) == nil, "Native non-disenchantability overrides automation group selection")
+tooltips[1001].lines[3] = nil
+local medic = { key = "medic", name = "Medic", professions = { { skillLineID = 129, name = "Erste Hilfe", rank = 30, maxRank = 75 } },
+    recipes = { [129] = { details = { [1] = { difficulty = 0, slots = { { quantity = 1, alternatives = { 2589 } } } } } } } }
+local levelRecord = I.ReadSlot(manualTarget, 0, 1, { groups = { leveling = true }, items = {}, candidates = { medic } })
+check(levelRecord and levelRecord.groupID == "leveling" and levelRecord.target == medic,
+    "Leveling records carry the redirect target for the automation")
 print("Inventory: " .. tests .. " assertions passed")

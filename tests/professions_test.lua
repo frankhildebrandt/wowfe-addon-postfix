@@ -166,7 +166,7 @@ end
 local info, schematics, recipeIDs
 local function resetAPI()
     info = {
-        [10] = { learned = true },
+        [10] = { learned = true, relativeDifficulty = 1 },
         [11] = { learned = false },
         [12] = { learned = true, disabled = true },
         [13] = { learned = true },
@@ -208,6 +208,12 @@ check(snapshot.reagents[765] and not snapshot.reagents[9999], "Reagent slots res
 check(not snapshot.reagents[1111] and not snapshot.reagents[2222], "Unusable recipe reagents excluded")
 check(not snapshot.reagents[0] and not snapshot.reagents[-1] and not snapshot.reagents[99], "Currency and invalid item IDs ignored")
 check(snapshot.complete and snapshot.scannedAt == 123456, "Full scan carries completeness and timestamp")
+check(snapshot.details[10].difficulty == 1, "Native skill-up colour is stored for leveling decisions")
+info[10].relativeDifficulty = 7
+character = newCharacter()
+assert(P.Scan(character))
+check(character.recipes[171].details[10].difficulty == nil, "Unknown difficulty values are not stored")
+info[10].relativeDifficulty = 1
 
 for _, predicate in ipairs({ "IsTradeSkillLinked", "IsTradeSkillGuild", "IsTradeSkillGuildMember", "IsNPCCrafting" }) do
     resetAPI()

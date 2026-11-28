@@ -1,5 +1,6 @@
 local ns = {}
 assert(loadfile("Postfix/Model.lua"))("Postfix", ns)
+assert(loadfile("Postfix/Leveling.lua"))("Postfix", ns)
 assert(loadfile("Postfix/Rules.lua"))("Postfix", ns)
 local R, tests = ns.Rules, 0
 local function check(condition, message) tests = tests + 1; assert(condition, message) end
@@ -58,9 +59,16 @@ check(R.Classify(enchanting, gear) == nil, "Unknown recipient skill cannot verif
 enchanting.professions[1].rank = 75
 gear.disenchantSkill = nil
 check(R.Classify(enchanting, gear) == nil, "Eligibility without required skill is insufficient")
-gear.disenchantSkill, gear.canDisenchant = 1, nil
-check(R.Classify(enchanting, gear) == nil, "Green gear is not automatically assumed disenchantable")
-gear.canDisenchant, gear.quality = true, 1
+gear.disenchantSkill, gear.canDisenchant = nil, nil
+enchanting.professions[1].rank = 1
+local unverified = R.Classify(enchanting, gear)
+check(unverified and unverified.id == "disenchant" and unverified.reason:find("ungeprüft", 1, true),
+    "Without native evidence (sender lacks Enchanting) green gear goes to any enchanter, skill unchecked")
+check(R.Classify(contact(197), gear) == nil, "Unverified gear still needs an enchanter as recipient")
+gear.canDisenchant = false
+check(R.Classify(enchanting, gear) == nil, "Native non-disenchantability always wins")
+enchanting.professions[1].rank = 75
+gear.disenchantSkill, gear.canDisenchant, gear.quality = 1, true, 1
 check(R.Classify(enchanting, gear) == nil, "White gear excluded")
 gear.quality, gear.equipLoc = 2, "INVTYPE_BODY"
 check(R.Classify(enchanting, gear) == nil, "Shirts excluded")
@@ -100,4 +108,28 @@ check(R.Classify(enchanting, gear, rule) == nil, "Automatic disenchant group sti
 gear.canDisenchant = true
 rule.groups = { enchanting = true }
 check(R.Classify(enchanting, gear, rule) == nil, "Enchanting materials alone do not opt equipment into automation")
+gear.equipLoc, gear.classID, gear.subClassID, gear.canDisenchant, gear.disenchantSkill = "INVTYPE_THROWN", 2, 16, true, 1
+check(R.Classify(enchanting, gear, { groups = { disenchant = true } }), "Thrown weapons are disenchantable")
+
+local function leveler(key, id, rank, difficulty)
+    local result = contact(id)
+    result.key, result.name = key, key
+    result.professions[1].rank, result.professions[1].maxRank = rank, 75
+    result.recipes[id] = { details = { [1] = { difficulty = difficulty, slots = { { quantity = 1, alternatives = { 1000 } } } } } }
+    return result
+end
+local ruleTarget, tailorAlt = leveler("medic", 129, 75, 0), leveler("tailor", 197, 30, 1)
+local levelRule = { groups = { leveling = true }, items = {}, candidates = { tailorAlt } }
+local redirected = R.Classify(ruleTarget, material(0), levelRule)
+check(redirected and redirected.id == "leveling" and redirected.target == tailorAlt,
+    "Leveling group redirects materials from a capped recipient to the alt that still levels")
+check(redirected.reason:find("tailor", 1, true) and redirected.reason:find("30/75", 1, true), "Leveling reason names target and skill")
+ruleTarget.professions[1].rank = 10
+check(R.Classify(ruleTarget, material(0), levelRule).target == ruleTarget, "The rule recipient keeps what it still needs")
+check(R.Classify(ruleTarget, material(0)) == nil or R.Classify(ruleTarget, material(0)).id ~= "leveling",
+    "Leveling only applies to automation rules")
+tailorAlt.recipes[197].details[1].difficulty, ruleTarget.recipes[129].details[1].difficulty = 3, 3
+check(R.Classify(ruleTarget, material(0), levelRule) == nil, "Nobody levels with it: the item stays")
+levelRule.groups.cloth = true
+check(R.Classify(ruleTarget, material(5), levelRule).id == "cloth", "Explicit material groups keep precedence")
 print("Rules: " .. tests .. " assertions passed")

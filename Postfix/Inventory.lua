@@ -85,6 +85,21 @@ function I.ReadTooltip(bagID, slot)
     return result, false
 end
 
+local function senderEnchants()
+    for _, profession in ipairs(ns.current and ns.current.professions or {}) do
+        if tonumber(profession.skillLineID) == 333 and (tonumber(profession.rank) or 0) > 0 then return true end
+    end
+    return false
+end
+
+-- The client shows disenchant lines only to characters with Enchanting. Without
+-- it, a missing line is unknown (nil); with it, a missing line means "no".
+local function disenchantEvidence(tooltip)
+    if tooltip.disenchantSkill then return true end
+    if tooltip.cannotDisenchant or senderEnchants() then return false end
+    return nil
+end
+
 local function request(itemID, requested)
     if not requested[itemID] and C_Item and type(C_Item.RequestLoadItemDataByID) == "function" then
         requested[itemID] = true
@@ -143,7 +158,7 @@ local function readSlot(contact, bagID, slot, requested, rule)
         itemID = info.itemID, name = name, link = info.hyperlink, quality = quality,
         itemLevel = itemLevel, requiredLevel = requiredLevel, classID = classID,
         subClassID = subClassID, equipLoc = equipLoc, bindType = bindType, expacID = expacID,
-        canDisenchant = tooltip.disenchantSkill ~= nil, disenchantSkill = tooltip.disenchantSkill,
+        canDisenchant = disenchantEvidence(tooltip), disenchantSkill = tooltip.disenchantSkill,
     }
     local classification = ns.Rules.Classify(contact, item, rule)
     if not classification then return nil, false end
@@ -157,6 +172,7 @@ local function readSlot(contact, bagID, slot, requested, rule)
         link = info.hyperlink, name = name, icon = info.iconFileID or icon, count = info.stackCount,
         quality = quality, groupID = classification.id, groupLabel = classification.label,
         reason = classification.reason, defaultSelected = classification.defaultSelected, guid = guid,
+        target = classification.target,
     }, false
 end
 

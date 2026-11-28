@@ -15,6 +15,15 @@ ns.Inventory = { Scan = function(_, rule)
     check(rule.items[1] and rule.items[2] and not rule.items[3], "Scan only explicit recipe ingredients")
     return { groups = { { items = items } }, pending = pending }
 end }
+contact.professions[1].rank, contact.professions[1].maxRank = 40, 75
+local grey = { recipeID = 43, name = "Antidot", difficulty = 3, slots = recipe.slots }
+local orange = { recipeID = 44, name = "Zaubertrank", difficulty = 0, slots = recipe.slots }
+contact.recipes[171].details[43], contact.recipes[171].details[44] = grey, orange
+local sorted = P.List(contact, "")
+check(sorted[1].recipe == orange and sorted[2].recipe == recipe and sorted[3].recipe == grey,
+    "Skill-up recipes come first, unknown difficulty next, grey recipes last")
+check(sorted[1].rank == 40 and sorted[1].maxRank == 75, "Entries carry the profession rank for the list header")
+contact.recipes[171].details[43], contact.recipes[171].details[44] = nil, nil
 local entry = P.List(contact, "alchemie")[1]
 check(entry.recipe == recipe and #P.List(contact, "heil") == 1, "Browse professions and recipes")
 check(#P.List(contact, "schmied") == 0 and #P.List(nil) == 0, "Missing data and empty search results")

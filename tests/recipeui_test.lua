@@ -100,10 +100,11 @@ assert(loadfile("Postfix/Model.lua"))("Postfix", ns)
 ns.db = ns.Model.NewDatabase()
 ns.current = { key = "sender" }
 assert(loadfile("Postfix/RecipePackages.lua"))("Postfix", ns)
+assert(loadfile("Postfix/Delivery.lua"))("Postfix", ns)
 local recipe = { recipeID = 1, name = "Leinenverband", slots = { { quantity = 1, alternatives = { 2589 } } } }
 local cooking = { recipeID = 2, name = "Einfaches Lagerfeuer", slots = { { quantity = 1, alternatives = { 4470 } } } }
 local contact = { key = "target", name = "Borin Sturmfall", professions = {
-    { skillLineID = 129, name = "Erste Hilfe", icon = 135966 },
+    { skillLineID = 129, name = "Erste Hilfe", icon = 135966, rank = 40, maxRank = 75 },
     { skillLineID = 185, name = "Kochkunst", icon = 133971 },
 }, recipes = { [129] = { details = { [1] = recipe } }, [185] = { details = { [2] = cooking } } } }
 C_Item = { GetItemInfo = function(id) if id == 4470 then return "Einfaches Holz" end end }
@@ -151,7 +152,7 @@ MailFrame:SetSize(338, 424)
 ns.SuggestionsUI.Refresh()
 check(frames.PostfixRecipePanel:IsShown() and not frames.PostfixRecipeSend:IsEnabled(), "Opening browser requires recipe choice")
 check(ns.RecipeUI.IsShown() and not frames.PostfixSuggestionsPanel:IsShown(), "Recipe view replaces the shipment pouch instead of overlapping it")
-check(frames.PostfixRecipeProfession1.label:GetText() == "Erste Hilfe"
+check(frames.PostfixRecipeProfession1.label:GetText() == "Erste Hilfe 40/75"
     and frames.PostfixRecipeProfession1.icon.texture == 135966
     and frames.PostfixRecipeProfession2.label:GetText() == "Kochkunst"
     and frames.PostfixRecipeProfession2.icon.texture == 133971, "Recipe list groups professions under named headers with their original icons")
@@ -166,6 +167,12 @@ check(GameTooltip.hyperlink == C_TradeSkillUI.GetRecipeLink(1) and GameTooltip:I
 choice:RunScript("OnLeave")
 check(not GameTooltip:IsShown(), "Leaving a recipe hides the native tooltip")
 check(frames.PostfixRecipeSend:IsEnabled(), "Choosing recipe enables complete package")
+local previewText
+for _, frame in ipairs(allFrames) do
+    if frame:GetText():find("Materialien:", 1, true) then previewText = frame:GetText() end
+end
+check(previewText and previewText:find("Versand: 1 Brief", 1, true) and previewText:find("Zustellung ca. 1 Std.", 1, true),
+    "Recipe preview shows letters and the expected delivery time")
 frames.PostfixRecipeCrafts:SetText("3")
 frames.PostfixRecipeGold:SetText("2")
 frames.PostfixRecipeSilver:SetText("15")

@@ -251,7 +251,7 @@ UISpecialFrames[#UISpecialFrames + 1] = "PostfixAutomationPanel"
 local attached = UI.Attach(nativeContent)
 check(attached == panel and panel.parent == nativeContent and recipient.parent == panel
     and frames.PostfixAutomationPicker.parent == panel, "Attach reparents the single full editor and preserves its child hierarchy")
-check(panel.width == 770 and panel.height == 632 and panel.scale == 1,
+check(panel.width == 770 and panel.height == 656 and panel.scale == 1,
     "embedded form exposes the fixed unscaled base size for parent scrolling and scaling")
 check(panel.point[1] == "TOPLEFT" and panel.point[2] == nativeContent and panel.point[3] == "TOPLEFT"
     and panel.point[4] == 0 and panel.point[5] == 0, "embedded form starts at the native scroll-content origin")

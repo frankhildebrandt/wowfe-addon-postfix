@@ -85,16 +85,38 @@ function M.GetMailSettings(db, character)
     return db.mailSettings[character.key]
 end
 
-function M.GetRecentRecipients(db, character)
+-- Persisted history entries stay minimal: name, realm, realmID and key.
+local function storedRecentRecipients(db, character)
     local result = {}
     for _, entry in ipairs(M.GetMailSettings(db, character).recentRecipients or {}) do
         if type(entry) == "table" and trim(entry.name) ~= "" then
-            local contact = copy(entry)
+            local contact = { name = entry.name, realm = entry.realm, realmID = entry.realmID }
             contact.key = M.CharacterKey(contact.name, contact.realm, contact.realmID)
-            contact.mailName = contact.name
             result[#result + 1] = contact
             if #result == 5 then break end
         end
+    end
+    return result
+end
+
+local function knownContacts(db, character)
+    local result = {}
+    for _, group in ipairs(M.BuildGroups(db, character, "")) do
+        for _, contact in ipairs(group.contacts) do result[contact.key] = result[contact.key] or contact end
+    end
+    return result
+end
+
+-- Returns copies of the five newest recipients, enriched with the current
+-- contact data (professions, class, books) whenever the recipient is known.
+function M.GetRecentRecipients(db, character)
+    local stored = storedRecentRecipients(db, character)
+    if #stored == 0 then return stored end
+    local known, result = knownContacts(db, character), {}
+    for _, entry in ipairs(stored) do
+        local contact = copy(known[entry.key] or entry)
+        contact.mailName = contact.mailName or contact.name
+        result[#result + 1] = contact
     end
     return result
 end
@@ -105,7 +127,7 @@ function M.RecordRecentRecipient(db, character, name)
     local key = M.CharacterKey(name, character.realm, character.realmID)
     if key == character.key then return end
     local recent = { { name = name, realm = character.realm, realmID = character.realmID, key = key } }
-    for _, entry in ipairs(M.GetRecentRecipients(db, character)) do
+    for _, entry in ipairs(storedRecentRecipients(db, character)) do
         if entry.key ~= key and #recent < 5 then recent[#recent + 1] = entry end
     end
     M.GetMailSettings(db, character).recentRecipients = recent
@@ -297,6 +319,7 @@ function M.BuildGroups(db, currentCharacter, query)
         local remembered = (db.recipeBooks or {})[key]
         if remembered then contact.books = copy(remembered.books) end
         contact.mailName = name
+        contact.own = group.id == "own" or nil
         local searchable = searchKey(name .. " " .. M.DescribeProfessions(contact))
         if query == "" or searchable:find(query, 1, true) then
             group.contacts[#group.contacts + 1] = contact
