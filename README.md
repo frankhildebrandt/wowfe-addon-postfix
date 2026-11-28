@@ -6,7 +6,7 @@ Zielclient: **WoW Forever 1.60.1, Interface `16001`, moderne API**. Keine zusät
 
 ## Installation
 
-1. Das Paket `dist/Postfix-0.5.0.zip` entpacken oder den Ordner `Postfix` aus diesem Projekt kopieren.
+1. Das Paket `dist/Postfix-0.6.0.zip` entpacken oder den Ordner `Postfix` aus diesem Projekt kopieren.
 2. Den Ordner im Add-on-Verzeichnis der Forever-Installation ablegen:
 
    ```text
@@ -37,9 +37,11 @@ Kann Postfix nach dem Einloggen den eigenen Charakter nicht eindeutig lesen, ers
 6. Die Häkchen wählen ganze Stapel aus. Zunächst ist nichts ausgewählt. Mit **Materialien vorauswählen** in der Versandtasche kannst du die automatische Vorauswahl einschalten; diese Einstellung wird pro Absender gespeichert und gilt auch nach Empfängerwechsel und `/reload`. Umschalten setzt die aktuelle Auswahl zurück. Ein Klick auf einen Gegenstand oder eine Materialüberschrift wählt einzelne Stapel bzw. die gesamte Gruppe ab oder an. **Ausrüstung zum Entzaubern muss einzeln ausgewählt werden.** Der Tooltip erklärt die Zuordnung und zeigt den Gegenstand. Gespeicherte Versandregeln arbeiten unabhängig von dieser Vorauswahl.
 7. **Auto senden** verschickt die ausgewählten Stapel an den angezeigten Empfänger. Bei mehr als zwölf Stapeln entstehen mehrere Briefe. **Abbrechen** stoppt die weitere Warteschlange.
 
+Unter der Auswahl schätzt Postfix die Sendung, z. B. „2 Briefe · Versand ca. 9 Sek. · Zustellung sofort (eigener Account)“. Briefe an eigene Charaktere desselben Accounts (auch aus DataStore) kommen sofort an. Briefe mit Gegenständen an andere Spieler brauchen laut Spielregel ca. 1 Stunde. Die Versanddauer ist ein theoretischer Richtwert aus der Taktung der Versandwarteschlange.
+
 In geöffneten Blizzard-Taschen erhalten dieselben passenden Gegenstände zusätzlich einen **goldenen Rahmen mit türkisfarbener Markierung**. Manuelles Anhängen und Versenden bleibt ebenfalls möglich.
 
-Ohne ausgewählten Empfänger zeigt der Reiter **Empfänger** zuerst die letzten fünf unterschiedlichen Empfänger erfolgreicher manueller Sendungen, danach die gruppierten Kontakte. Die Liste ist pro Absender gespeichert, der zuletzt verwendete Name steht oben. Ein Klick wählt den vollständigen Empfänger aus und verschickt noch keine Post. Auch bewusst per Klick gestartete Stapel- und Rezeptpakete zählen dazu; automatische Versandregeln werden ausgeschlossen. Die Erfassung beginnt, sobald Blizzard den Versand bestätigt.
+Ohne ausgewählten Empfänger zeigt der Reiter **Empfänger** zuerst die letzten fünf unterschiedlichen Empfänger erfolgreicher manueller Sendungen, danach die gruppierten Kontakte. Bekannte Empfänger erscheinen dort mit ihren aktuell gespeicherten Berufen; gespeichert wird im Verlauf weiterhin nur die Adresse. Die Liste ist pro Absender gespeichert, der zuletzt verwendete Name steht oben. Ein Klick wählt den vollständigen Empfänger aus und verschickt noch keine Post. Auch bewusst per Klick gestartete Stapel- und Rezeptpakete zählen dazu; automatische Versandregeln werden ausgeschlossen. Die Erfassung beginnt, sobald Blizzard den Versand bestätigt.
 
 Doppelte Empfänger werden zusammengeführt. Die Auswahl zeigt Charaktere desselben Realms und, soweit bekannt, derselben Fraktion; der aktuelle Charakter wird ausgeblendet. Andere Twinks bleiben gespeichert, damit sie beim Einloggen auf ihrem Realm zur Verfügung stehen.
 
@@ -59,7 +61,7 @@ Nach der Erstinstallation von Altoholic WoW vollständig beenden und neu starten
 
 ## Rezeptpakete versenden
 
-Unten am Postfix-Fenster den Reiter **Rezeptpaket** auswählen. Die Liste gruppiert die gespeicherten Rezepte des gewählten Empfängers unter Berufsüberschriften mit Icon und Name; über das Suchfeld nach Beruf oder Rezept filtern. Die Rezeptnamen erscheinen als Original-Rezeptlinks und zeigen beim Darüberfahren den nativen Tooltip. Zuerst auf dem Empfänger die Berufsfenster erneut öffnen, damit neben den bisherigen Materialhinweisen auch Rezeptnamen und Mengen gespeichert werden.
+Unten am Postfix-Fenster den Reiter **Rezeptpaket** auswählen. Die Liste gruppiert die gespeicherten Rezepte des gewählten Empfängers unter Berufsüberschriften mit Icon, Name und Fertigkeit (z. B. „Schneiderei 40/75“); über das Suchfeld nach Beruf oder Rezept filtern. Ein farbiger Balken zeigt die Rezeptfarbe beim letzten Berufsscan (orange, gelb, grün, grau). Rezepte mit Skillpunkten stehen oben, graue Rezepte unten. Ohne Balken ist die Farbe noch nicht bekannt; dann auf dem Empfänger das Berufsfenster erneut öffnen. Die Rezeptnamen erscheinen als Original-Rezeptlinks und zeigen beim Darüberfahren den nativen Tooltip. Zuerst auf dem Empfänger die Berufsfenster erneut öffnen, damit neben den bisherigen Materialhinweisen auch Rezeptnamen und Mengen gespeichert werden.
 
 Bei fehlenden Zutaten zeigt die Vorschau die Gegenstandsnamen. Noch nicht geladene Namen werden automatisch angefordert; bis zur Antwort erscheint ein Ladehinweis, anschließend aktualisiert sich die Vorschau.
 
@@ -67,7 +69,7 @@ Mit dem Reiter **Autoversand** kehrst du zur Versandtasche zurück. Die Itemausw
 
 1. Rezept auswählen und die Anzahl der **Herstellungen** eingeben. Diese Zahl bezeichnet Rezeptdurchläufe, auch wenn ein Durchlauf mehrere Gegenstände erzeugt.
 2. Optional Gold, Silber und Kupfer sowie einen zusätzlichen Auftrag oder Hinweis eintragen.
-3. Mailvorschau und Materialliste prüfen. Postfix verwendet ausschließlich versendbare Zutaten aus den getragenen Taschen, teilt Stapel auf die benötigte Menge und berücksichtigt alternative Zutaten. Optionale und Veredelungsreagenzien werden nicht hinzugefügt. Fehlende Pflichtmaterialien oder ungeladene Daten verhindern den Paketversand.
+3. Mailvorschau, Materialliste und geschätzte Zustellung prüfen. Postfix verwendet ausschließlich versendbare Zutaten aus den getragenen Taschen, teilt Stapel auf die benötigte Menge und berücksichtigt alternative Zutaten. Optionale und Veredelungsreagenzien werden nicht hinzugefügt. Fehlende Pflichtmaterialien oder ungeladene Daten verhindern den Paketversand.
 4. **Rezeptpaket senden** verschickt das Paket. Bei mehr als zwölf Stapeln werden mehrere Briefe erstellt; der Geldbetrag wird **einmalig im ersten Brief** beigefügt. Jeder Brief nennt Rezept, Anzahl der Herstellungen, Zweck des Geldes und deinen Hinweis. Abbrechen stoppt die übrigen Briefe.
 
 Die Rezeptauswahl benötigt gespeicherte Rezeptdetails. Für Freunde und Gildenmitglieder ohne diese Daten kann Postfix keine Rezeptliste anbieten. Es werden keine Materialien von Bank oder Empfänger eingerechnet. Der Empfängerwechsel setzt Rezeptauswahl, Betrag und Hinweis zurück. Normales Porto kommt zum angegebenen Geldbetrag hinzu.
@@ -87,7 +89,7 @@ Unter **Optionen → Add-ons → Postfix** befindet sich der vollständige Regel
 Änderungen an den globalen Schaltern werden sofort gespeichert. Einzelne Versandregeln werden mit **Regel speichern** übernommen. Die Seite passt sich an die verfügbare Breite an und lässt sich bei geringer Fensterhöhe scrollen. Das Öffnen der Optionen startet keinen Versand und keinen Verkauf.
 
 1. **Neue Regel** wählen und einen Empfänger aus eigenen Charakteren, Freunden oder Gilde auswählen. Die Suche berücksichtigt Namen und gespeicherte Berufe.
-2. Eine oder mehrere **ganze Gruppen** auswählen, etwa Stoffe, Kräuter oder Erze. Diese ausdrücklich konfigurierten Materialgruppen benötigen keinen gespeicherten Beruf des Empfängers. **Bekannte Rezepte** verwendet dessen tatsächlich eingelesene Rezeptzutaten. **Entzaubern** berücksichtigt nicht gebundene Ausrüstung, deren Entzauberbarkeit der native Gegenstandshinweis bestätigt; der Empfänger braucht die dafür erforderliche, gespeicherte Verzauberkunst-Fertigkeit.
+2. Eine oder mehrere **ganze Gruppen** auswählen, etwa Stoffe, Kräuter oder Erze. Diese ausdrücklich konfigurierten Materialgruppen benötigen keinen gespeicherten Beruf des Empfängers. **Bekannte Rezepte** verwendet dessen tatsächlich eingelesene Rezeptzutaten. **Entzaubern** berücksichtigt nicht gebundene grüne, blaue und violette Ausrüstung, siehe [Gegenstandszuordnung](#gegenstandszuordnung). **Zum Leveln benötigt** verteilt Materialien an eigene Charaktere, die damit noch Fertigkeit bekommen, siehe [Leveling-Verteilung](#leveling-verteilung).
 3. Alternativ oder zusätzlich unter **Einzelne Items** Item-IDs durch Komma oder Leerzeichen getrennt eintragen, einen Item-Link einfügen oder ein Item aus der Tasche auf das Eingabefeld ziehen. Diese Auswahl gilt für alle vorhandenen Stapel derselben Item-ID und benötigt keine Berufskenntnisse. Auch Ausrüstung lässt sich so ausdrücklich anhand ihrer Item-ID auswählen.
 4. **Regel speichern** wählen und **Beim Öffnen des Briefkastens automatisch senden** aktivieren. Vorhandene Regeln links auswählen, bearbeiten, einzeln deaktivieren oder löschen.
 
@@ -104,12 +106,25 @@ Für den Händlerverkauf stehen zwei unabhängige Optionen zur Verfügung, die b
 
 **Teile sämtlicher im Ausrüstungsmanager gespeicherter Sets bleiben bei beiden Optionen geschützt.** Auch Questgegenstände und gesperrte Items werden übersprungen. Setzugehörigkeit, Entzauberbarkeit und angelegte Vergleichsausrüstung werden unmittelbar vor jedem Verkauf erneut geprüft. Im Kampf, bei belegtem Mauszeiger, im Rückkaufreiter oder Reparaturmodus wird nicht verkauft. Nach dem Verkauf erscheint eine Zusammenfassung im Chat.
 
+## Leveling-Verteilung
+
+Die Regelgruppe **Zum Leveln benötigt** prüft für jedes Material, ob ein eigener Charakter es noch zum Leveln eines Berufs braucht. Ein Material zählt als benötigt, wenn ein gelerntes Rezept es verwendet, dieses Rezept beim letzten Berufsscan orange, gelb oder grün war und der Beruf noch nicht am Trainer-Limit steht (Fertigkeit kleiner als Maximum).
+
+1. Braucht der Empfänger der Regel das Material noch, bekommt er es.
+2. Sonst geht es an den nächsten eigenen Charakter, der es braucht: zuerst Hauptberufe, dann Kochen, dann Erste Hilfe. Bei gleichem Rang gewinnt die höhere Fertigkeit.
+3. Braucht es niemand, bleibt es in der Tasche.
+
+Ausdrücklich gewählte Materialgruppen derselben Regel (z. B. Stoffe) haben Vorrang und gehen direkt an den Regelempfänger. Ausrüstung wird nie über diese Gruppe verschickt. Die Rezeptfarbe stammt vom letzten Scan: Nach einigen Skillpunkten auf dem Twink kurz das Berufsfenster öffnen, damit grau gewordene Rezepte nicht weiter beliefert werden. Ältere Scans ohne Rezeptfarbe zählen nicht.
+
 ## Gegenstandszuordnung
 
 Die Versandtasche berücksichtigt sowohl Berufsgruppen als auch Zutaten **eingelesener, gelernter und nicht deaktivierter Rezepte**. So erscheinen Stoffe für einen Schneider oder Kräuter für einen Alchemisten auch, wenn dessen Berufsfenster noch nicht eingelesen wurde. Bekannte Rezepte ergänzen die Begründung im Tooltip. Ein physischer Stapel erscheint genau einmal.
 
 - Berufsgruppen bedeuten „für diesen Beruf grundsätzlich interessant“. Bei dieser Zuordnung werden konkrete Rezeptkenntnisse, benötigte Fertigkeit und Werkbänke nicht vorausgesetzt. Genaue Rezeptzutaten werden über Item-IDs erkannt, einschließlich unterstützter Qualitätsvarianten.
-- **Entzaubern** erscheint nur, wenn der native Gegenstandshinweis die Entzauberbarkeit und eine erforderliche Fertigkeit bestätigt und der Empfänger die passende gespeicherte Verzauberkunst-Fertigkeit hat. Ungeklärte Gegenstände werden ausgelassen; alte Stufenformeln werden nicht geraten. Dafür können je nach Client fehlende Tooltip-Daten oder nicht angezeigte Entzauberhinweise die Auswahl einschränken.
+- **Entzaubern** berücksichtigt grüne, blaue und violette Ausrüstung mit Gegenstandsstufe, wenn der Empfänger Verzauberkunst hat. Der Client zeigt den Hinweis „Entzaubern erfordert Verzauberkunst (X)“ nur Charakteren mit Verzauberkunst:
+  - Absender **mit** Verzauberkunst: Der Hinweis ist maßgeblich. Die geforderte Fertigkeit wird mit der gespeicherten Fertigkeit des Empfängers verglichen; fehlt der Hinweis, gilt das Teil als nicht entzauberbar.
+  - Absender **ohne** Verzauberkunst: Das Teil wird ohne Fertigkeitsprüfung an jeden Verzauberer geschickt. Der Tooltip in der Versandtasche nennt das als „Fertigkeit ungeprüft“.
+  - „Kann nicht entzaubert werden“ im Tooltip schließt das Teil immer aus.
 - Freunde und Gildenmitglieder liefern keine vollständigen Rezeptkenntnisse. Ohne gespeicherte Daten erscheint ein entsprechender Hinweis; manuelle Vorschläge raten keine Berufe oder Rezeptkenntnisse. Explizite Automationsregeln für Materialgruppen und Item-IDs funktionieren auch ohne diese Daten.
 - Nach dem Lernen neuer Rezepte oder einem Berufswechsel den betroffenen Twink erneut einloggen und die Berufsfenster öffnen. Verlernte Berufe werden beim Aktualisieren entfernt.
 - Ein unvollständig geladenes oder gefiltertes Berufsfenster löscht keine vorhandenen Rezeptdaten. Für eine vollständige neue Aufnahme Berufsfilter und Suchtext im Berufsfenster zurücksetzen.
@@ -153,7 +168,7 @@ Die automatisierten Tests prüfen Datenhaltung, Empfängersuche, UI-Ereignisse, 
 
 Für den Spieltest: zwei Twinks mit unterschiedlichen Berufen erfassen, einen Twink am Briefkasten auswählen, passende und unpassende Zutaten vergleichen, den Empfänger wechseln, Taschen umsortieren und ins Posteingangsfach zurückwechseln. Die Versandtasche und Markierungen müssen jeweils aktualisiert oder ausgeblendet werden. Anschließend ausloggen und erneut einloggen, um die Speicherung zu prüfen. Einen tatsächlichen Versand nur mit der gewünschten Auswahl am angezeigten Empfänger starten.
 
-Für die Automationen: zunächst eine Regel mit wenigen günstigen Items an einen eigenen Twink anlegen. Den Briefkasten schließen und erneut öffnen, Empfänger, Porto und zugestellte Stapel prüfen. Danach zwei Empfänger mit überschneidenden Regeln, mehr als zwölf Stapel, Abbruch und einen vorhandenen Entwurf testen. Die Gruppe **Entzaubern** mit günstiger, nicht gebundener Ausrüstung und einem ausreichend geübten Verzauberer prüfen; seelengebundene Teile, Ausrüstungssets und Items oberhalb dessen Fertigkeit müssen erhalten bleiben. Den grauen Händlerverkauf separat mit grauen und weißen Items prüfen. Anschließend die neue Kleidungsoption getrennt mit günstigeren, gleichwertigen und besseren Teilen sowie entzauberbaren Gegenständen testen. Ein schlechteres Teil zuvor in einem Ausrüstungsset speichern und prüfen, dass es erhalten bleibt; Ringe und Schmuckstücke auch mit einem leeren oder schlechteren zweiten Slot prüfen. Einstellungen nach `/reload` und auf einem anderen Absender kontrollieren.
+Für die Automationen: zunächst eine Regel mit wenigen günstigen Items an einen eigenen Twink anlegen. Den Briefkasten schließen und erneut öffnen, Empfänger, Porto und zugestellte Stapel prüfen. Danach zwei Empfänger mit überschneidenden Regeln, mehr als zwölf Stapel, Abbruch und einen vorhandenen Entwurf testen. Die Gruppe **Entzaubern** mit günstiger, nicht gebundener Ausrüstung einmal von einem Absender mit und einmal ohne Verzauberkunst prüfen; seelengebundene Teile und Ausrüstungssets müssen erhalten bleiben, beim Absender mit Verzauberkunst auch Items oberhalb der Empfänger-Fertigkeit. Für **Zum Leveln benötigt** auf zwei Twinks die Berufsfenster öffnen und prüfen, dass ein Material bei grauem Rezept an den nächsten Twink geht. Den grauen Händlerverkauf separat mit grauen und weißen Items prüfen. Anschließend die neue Kleidungsoption getrennt mit günstigeren, gleichwertigen und besseren Teilen sowie entzauberbaren Gegenständen testen. Ein schlechteres Teil zuvor in einem Ausrüstungsset speichern und prüfen, dass es erhalten bleibt; Ringe und Schmuckstücke auch mit einem leeren oder schlechteren zweiten Slot prüfen. Einstellungen nach `/reload` und auf einem anderen Absender kontrollieren.
 
 Die Schnittstellen wurden mit dem [Forever-UI-Quellcode von Blizzard](https://github.com/Gethe/wow-ui-source/tree/forever) und einem [aus dem Forever-Client exportierten API-Dump](https://atraeau.github.io/WoW-Addons/api.json) abgeglichen. Die Interface-Version wird gezielt verwendet; sie wird nicht als Erkennung einer alten Classic-API interpretiert.
 

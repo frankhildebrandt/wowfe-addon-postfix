@@ -3,17 +3,19 @@ local UI = {}
 ns.SettingsUI = UI
 
 local canvas, category, scroll, content, editor
-local EDITOR_WIDTH, EDITOR_HEIGHT = 770, 632
+local EDITOR_WIDTH, EDITOR_HEIGHT = 770, 656 -- Initial size until the editor is attached.
 
+-- Scales the editor's own unscaled base size to the available native width.
 local function resize()
     if not editor then return end
+    local baseWidth, baseHeight = editor:GetWidth(), editor:GetHeight()
     local width = scroll:GetWidth()
     if width <= 0 then width = canvas:GetWidth() - 28 end
-    if width <= 0 then width = EDITOR_WIDTH end
-    local scale = math.min(1, width / EDITOR_WIDTH)
+    if width <= 0 then width = baseWidth end
+    local scale = math.min(1, width / baseWidth)
     editor:SetScale(scale)
     content:SetWidth(width)
-    content:SetHeight(EDITOR_HEIGHT * scale)
+    content:SetHeight(baseHeight * scale)
     local range = math.max(0, content:GetHeight() - scroll:GetHeight())
     scroll:SetVerticalScroll(math.max(0, math.min(scroll:GetVerticalScroll(), range)))
 end

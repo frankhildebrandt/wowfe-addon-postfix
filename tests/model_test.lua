@@ -132,4 +132,12 @@ check(#M.GetRecentRecipients(M.NewDatabase(forever), alva) == 5, "History surviv
 M.RecordRecentRecipient(forever, alva, alva.name)
 M.RecordRecentRecipient(forever, alva, "|Hfake|h")
 check(M.GetRecentRecipients(forever, alva)[1].name == "EMPFÄNGER 5", "Self and invalid names cannot replace recent recipients")
+forever.characters[borin.key].professions = { { skillLineID = 197, name = "Schneiderei", rank = 40, maxRank = 75 } }
+M.RecordRecentRecipient(forever, alva, "borin sturmfall")
+recent = M.GetRecentRecipients(forever, alva)
+check(recent[1].name == "Borin Sturmfall" and recent[1].professions[1].name == "Schneiderei" and recent[1].own,
+    "Known recent recipients show their stored professions and own-character flag")
+local stored = M.GetMailSettings(forever, alva).recentRecipients[1]
+check(stored.professions == nil and stored.recipes == nil, "History persists only the address, never contact snapshots")
+check(M.BuildGroups(forever, alva, "")[2].contacts[1].own == nil, "Friends are not marked as own characters")
 print("Model: " .. tests .. " assertions passed")

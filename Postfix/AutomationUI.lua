@@ -7,7 +7,7 @@ local ruleScroll, ruleContent, picker, contactScroll, contactContent
 local ruleRows, contactRows, groupChecks = {}, {}, {}
 local draft, contacts, syncing = nil, {}, false
 local embedded = false
-local BASE_WIDTH, BASE_HEIGHT = 770, 632
+local BASE_WIDTH, BASE_HEIGHT = 770, 656
 local floatingBackdrop = { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
     edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", tile = true, tileSize = 32,
     edgeSize = 24, insets = { left = 6, right = 6, top = 6, bottom = 6 } }
@@ -281,7 +281,7 @@ function UI.Initialize()
     Label(panel, "Regeln werden der Reihe nach geprüft. Bei Überschneidungen gewinnt die erste Regel.", 22, -172, 715)
     Label(panel, "Versandregeln", 22, -201, 204, "GameFontNormal")
     Button("PostfixAutomationNew", panel, "Neue Regel", 22, -225, 194, function() LoadRule(nil) end)
-    ruleScroll, ruleContent = Scroll("PostfixAutomationRules", panel, 22, -259, 194, 279)
+    ruleScroll, ruleContent = Scroll("PostfixAutomationRules", panel, 22, -259, 194, 303)
     panel.empty = Label(ruleContent, "Noch keine Regeln.\n„Neue Regel“ anlegen.", 4, -12, 180)
     ruleEnabled = Checkbox("PostfixAutomationRuleEnabled", panel, "Regel aktiv", 254, -199, 180)
     Label(panel, "Empfänger suchen und in der Liste auswählen", 257, -231, 480)
@@ -294,8 +294,8 @@ function UI.Initialize()
         groupChecks[id] = Checkbox("PostfixAutomationGroup_" .. id, panel, ns.Rules.GroupLabels[id],
             254 + ((index - 1) % 2) * 244, -311 - math.floor((index - 1) / 2) * 24, 215)
     end
-    Label(panel, "Einzelne Items: IDs durch Leerzeichen/Komma trennen oder Item hierher ziehen.", 257, -462, 481)
-    itemInput = Editbox("PostfixAutomationItems", panel, 262, -496, 476, 25)
+    Label(panel, "Einzelne Items: IDs durch Leerzeichen/Komma trennen oder Item hierher ziehen.", 257, -486, 481)
+    itemInput = Editbox("PostfixAutomationItems", panel, 262, -520, 476, 25)
     itemInput:SetScript("OnTextChanged", RefreshItemNames)
     itemInput:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     itemInput:SetScript("OnReceiveDrag", function(self)
@@ -306,19 +306,19 @@ function UI.Initialize()
         self:SetText(text .. (text ~= "" and ", " or "") .. tostring(id))
         ClearCursor()
     end)
-    itemNames = Label(panel, "", 257, -528, 481, "GameFontDisableSmall")
+    itemNames = Label(panel, "", 257, -552, 481, "GameFontDisableSmall")
     itemNames:SetWordWrap(false)
     itemNames:SetHeight(16)
-    Label(panel, "Item-Regeln versenden alle passenden Stapel dieser ID, auch Ausrüstung.", 257, -550, 481, "GameFontDisableSmall")
-    status = Label(panel, "", 22, -596, 724)
-    Button("PostfixAutomationSave", panel, "Regel speichern", 257, -570, 151, Save)
-    remove = Button("PostfixAutomationDelete", panel, "Regel löschen", 418, -570, 127, function()
+    Label(panel, "Item-Regeln versenden alle passenden Stapel dieser ID, auch Ausrüstung.", 257, -574, 481, "GameFontDisableSmall")
+    status = Label(panel, "", 22, -620, 724)
+    Button("PostfixAutomationSave", panel, "Regel speichern", 257, -594, 151, Save)
+    remove = Button("PostfixAutomationDelete", panel, "Regel löschen", 418, -594, 127, function()
         if draft.id then ns.Automation.DeleteRule(draft.id); LoadRule(nil); UI.Refresh(); status:SetText("Regel gelöscht.") end
     end)
-    panel.stop = Button("PostfixAutomationStop", panel, "Versand stoppen", 574, -570, 169, function()
+    panel.stop = Button("PostfixAutomationStop", panel, "Versand stoppen", 574, -594, 169, function()
         ns.Automation.Cancel("Automatischer Versand abgebrochen."); UI.Refresh()
     end)
-    panel.queueStatus = Label(panel, "", 22, -554, 198, "GameFontDisableSmall")
+    panel.queueStatus = Label(panel, "", 22, -578, 198, "GameFontDisableSmall")
     panel.queueStatus:SetHeight(36)
     picker = CreateFrame("Frame", "PostfixAutomationPicker", panel, "BackdropTemplate")
     picker:SetPoint("TOPLEFT", recipient, "BOTTOMLEFT", -6, -3)

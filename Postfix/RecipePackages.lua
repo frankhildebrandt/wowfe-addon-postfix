@@ -38,6 +38,15 @@ local function shortText(value, limit)
     return table.concat(result)
 end
 
+-- Skill-up recipes first (orange, yellow, green), then unknown, then grey.
+local function difficultyOrder(recipe)
+    local value = recipe.difficulty
+    if type(value) ~= "number" then return 3 end
+    return value == 3 and 4 or value
+end
+
+-- Lists stored recipes of the contact, grouped by profession and sorted by
+-- skill-up value, then label. Entries carry the profession rank for headers.
 function P.List(contact, query)
     local result = {}
     query = (query or ""):lower()
@@ -49,6 +58,7 @@ function P.List(contact, query)
                 result[#result + 1] = { recipe = recipe, label = label, profession = profession.name or "Beruf",
                     professionID = profession.skillLineID,
                     professionIcon = profession.icon or "Interface\\Icons\\INV_Misc_Book_09",
+                    rank = profession.rank, maxRank = profession.maxRank,
                     link = P.RecipeLink(recipe) }
             end
         end
@@ -56,6 +66,8 @@ function P.List(contact, query)
     table.sort(result, function(a, b)
         if a.profession ~= b.profession then return a.profession < b.profession end
         if a.professionID ~= b.professionID then return (a.professionID or 0) < (b.professionID or 0) end
+        local left, right = difficultyOrder(a.recipe), difficultyOrder(b.recipe)
+        if left ~= right then return left < right end
         if a.label == b.label then return a.recipe.recipeID < b.recipe.recipeID end
         return a.label < b.label
     end)

@@ -3,7 +3,7 @@ local UI = {}
 ns.SuggestionsUI = UI
 
 local COLUMNS, ITEM_SIZE, GAP = 6, 42, 7
-local panel, target, professions, scroll, content, emptyText, totals, status, send, cancel
+local panel, target, professions, scroll, content, emptyText, totals, delivery, status, send, cancel
 local preselect
 local itemButtons, groupButtons = {}, {}
 local visibleItems, visibleGroups, choices = {}, {}, {}
@@ -83,6 +83,7 @@ local function RefreshSelection()
         end
     end
     totals:SetText(#selected .. " Stapel · " .. itemCount .. " Gegenstände ausgewählt")
+    delivery:SetText(Safe(ns.Delivery and ns.Delivery.Describe(ns.db, ns.selected, #selected) or ""))
     send:SetText("Auto senden (" .. #selected .. ")")
     send:SetEnabled(ns.selected ~= nil and #selected > 0 and not running)
     cancel:SetShown(running)
@@ -188,7 +189,7 @@ end
 
 local function SizePanel()
     local height = ns.MailPanel.GetHeight()
-    scroll:SetHeight(height - 210)
+    scroll:SetHeight(height - 226)
 end
 
 -- Both mail workflows share the native frame and its bottom tabs.
@@ -240,9 +241,14 @@ function UI.Initialize()
     emptyText:SetTextColor(0.82, 0.78, 0.65)
 
     totals = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    totals:SetPoint("BOTTOMLEFT", 17, 73)
-    totals:SetPoint("BOTTOMRIGHT", -17, 73)
+    totals:SetPoint("BOTTOMLEFT", 17, 89)
+    totals:SetPoint("BOTTOMRIGHT", -17, 89)
     totals:SetJustifyH("LEFT")
+    delivery = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    delivery:SetPoint("BOTTOMLEFT", 17, 72)
+    delivery:SetPoint("BOTTOMRIGHT", -17, 72)
+    delivery:SetJustifyH("LEFT")
+    delivery:SetWordWrap(false)
     status = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     status:SetPoint("BOTTOMLEFT", 17, 32)
     status:SetPoint("BOTTOMRIGHT", -17, 32)

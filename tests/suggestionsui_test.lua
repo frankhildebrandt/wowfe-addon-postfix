@@ -137,6 +137,7 @@ local modelNS = {}
 assert(loadfile("Postfix/Model.lua"))("Postfix", modelNS)
 ns.Model.GetMailSettings = modelNS.Model.GetMailSettings
 ns.Inventory.Scan = function(value) assert(value == ns.selected); scanCalls = scanCalls + 1; return scanResult end
+assert(loadfile("Postfix/Delivery.lua"))("Postfix", ns)
 assert(loadfile("Postfix/MailPanel.lua"))("Postfix", ns)
 assert(loadfile("Postfix/RecipientUI.lua"))("Postfix", ns)
 assert(loadfile("Postfix/SuggestionsUI.lua"))("Postfix", ns)
@@ -193,6 +194,12 @@ preselect:RunScript("OnClick")
 check(ns.db.mailSettings[ns.current.key].preselectMaterials == true, "preselection preference is saved for the sender")
 check(item1.check:IsShown() and item2.check:IsShown() and not item3.check:IsShown(), "materials start selected and disenchant gear starts unchecked")
 check(send:GetText() == "Auto senden (2)" and send:IsEnabled() and not cancel:IsShown(), "send button displays selected stack count")
+local deliveryLine
+for _, frame in ipairs(allFrames) do
+    if type(frame.text) == "string" and frame.text:find("Zustellung", 1, true) then deliveryLine = frame end
+end
+check(deliveryLine and deliveryLine.text:find("^1 Brief · Versand ca%. %d+ Sek%. · Zustellung ") ~= nil,
+    "Shipment bag shows letters, send duration and expected delivery for the selection")
 check(item1.count:GetText() == "20" and item3.count:GetText() == "", "grid displays stack counts without redundant single-item labels")
 check(group1:IsEnabled() and not group2:IsEnabled() and group2.action:GetText() == "Einzeln",
     "material categories support bulk selection while gear requires individual choice")

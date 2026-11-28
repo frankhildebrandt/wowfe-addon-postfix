@@ -130,9 +130,16 @@ local function mergeReagents(target, source)
     end
 end
 
+-- Native skill-up colour at scan time: 0 orange, 1 yellow, 2 green, 3 grey.
+local function difficulty(info)
+    local value = info.relativeDifficulty
+    if public(value) and type(value) == "number" and value >= 0 and value <= 3 and value % 1 == 0 then return value end
+end
+
 -- Store the complete bill of materials separately from broad profession hints.
 local function recipeDetails(id, info, schematic, profession)
-    local recipe = { recipeID = id, name = info.name or schematic.name or ("Rezept " .. id), slots = {} }
+    local recipe = { recipeID = id, name = info.name or schematic.name or ("Rezept " .. id), slots = {},
+        difficulty = difficulty(info) }
     if C_TradeSkillUI.GetRecipeLink then
         local ok, link = pcall(C_TradeSkillUI.GetRecipeLink, id)
         if ok and type(link) == "string" then recipe.link = link end

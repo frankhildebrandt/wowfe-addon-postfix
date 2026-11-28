@@ -62,12 +62,38 @@ function A.SetSellWorseGear(enabled)
     refresh()
 end
 
+-- Returns all reachable contacts by key and the own characters in list order.
 local function recipients()
-    local contacts = {}
+    local contacts, own = {}, {}
     for _, group in ipairs(ns.Model.BuildGroups(ns.db, ns.current)) do
-        for _, contact in ipairs(group.contacts) do contacts[contact.key] = contact end
+        for _, contact in ipairs(group.contacts) do
+            contacts[contact.key] = contact
+            if group.id == "own" then own[#own + 1] = contact end
+        end
     end
-    return contacts
+    return contacts, own
+end
+
+-- A per-run view of a saved rule; leveling needs the own characters as
+-- redirect candidates without persisting them in the rule.
+local function scanContext(rule, own)
+    return { id = rule.id, enabled = rule.enabled, recipientKey = rule.recipientKey,
+        groups = rule.groups, items = rule.items, candidates = own }
+end
+
+-- Splits one rule's claimed items into jobs per final recipient, in first-seen order.
+local function addJobs(jobs, contact, context, items)
+    local byKey = {}
+    for _, item in ipairs(items) do
+        local recipient = item.target or contact
+        local job = byKey[recipient.key]
+        if not job then
+            job = { contact = recipient, rule = context, items = {} }
+            byKey[recipient.key] = job
+            jobs[#jobs + 1] = job
+        end
+        job.items[#job.items + 1] = item
+    end
 end
 
 local function integer(value)
@@ -162,7 +188,7 @@ sendNext = function(current)
     local job = current.jobs[current.index]
     if not job then
         session = nil
-        setStatus(current.stacks .. " Stapel automatisch versendet (" .. #current.jobs .. " Regeln).", true)
+        setStatus(current.stacks .. " Stapel automatisch versendet (" .. #current.jobs .. " Sendungen).", true)
         return
     end
     if not SendMailFrame:IsShown() then A.Cancel("Versandreiter verlassen; Automation gestoppt."); return end
@@ -170,7 +196,7 @@ sendNext = function(current)
     ns.SelectRecipient(job.contact)
     SendMailSubjectEditBox:SetText("Postfix: Automatischer Versand")
     current.sending = true
-    setStatus("Regel " .. current.index .. "/" .. #current.jobs .. " an " .. job.contact.name .. " …")
+    setStatus("Sendung " .. current.index .. "/" .. #current.jobs .. " an " .. job.contact.name .. " …")
     local success, message = ns.AutoSend.Start(job.contact, job.items, {
         rule = job.rule,
         onComplete = function(completed, result)
@@ -196,13 +222,15 @@ prepare = function(current)
         A.Cancel("Vorhandener Briefentwurf, belegter Mauszeiger oder laufender Versand; Automation übersprungen.")
         return
     end
-    local contacts, jobs, claimed, pending, activeRules = recipients(), {}, {}, false, 0
+    local contacts, own = recipients()
+    local jobs, claimed, pending, activeRules = {}, {}, false, 0
     for _, rule in ipairs(A.GetSettings().rules) do
         if rule.enabled then
             activeRules = activeRules + 1
             local contact = contacts[rule.recipientKey]
             if not contact then A.Cancel("Ein Regelempfänger ist nicht verfügbar; bitte die Regeln prüfen."); return end
-            local scan, items = ns.Inventory.Scan(contact, rule), {}
+            local context = scanContext(rule, own)
+            local scan, items = ns.Inventory.Scan(contact, context), {}
             pending = pending or scan.pending
             for _, group in ipairs(scan.groups) do
                 for _, item in ipairs(group.items) do
@@ -213,7 +241,7 @@ prepare = function(current)
                     end
                 end
             end
-            if #items > 0 then jobs[#jobs + 1] = { contact = contact, rule = rule, items = items } end
+            addJobs(jobs, contact, context, items)
         end
     end
     if pending then
